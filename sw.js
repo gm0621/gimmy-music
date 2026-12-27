@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=15, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=16, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -11,7 +11,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  await self.skipWaiting();
 })()));
 self.addEventListener('message',e=>{
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'新增快速起播，可預存歌單開頭，播放時從 Google Drive 接續下載。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'在「下載與同步」開啟自動準備快播，新歌和換檔會在前景閒置時自動補齊。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
