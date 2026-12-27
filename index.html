@@ -1,9 +1,43 @@
 <!doctype html><html lang="zh-Hant"><head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#165ed4"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="icon" href="./icon-192.png"><meta charset="UTF-8"><title>Gimmy Music 吉米樂</title><style>
 *{box-sizing:border-box}body{margin:0;color:#142c45;background:#f5f8fb;font:16px system-ui,sans-serif}header,nav,.row,.bar,.tools{display:flex;align-items:center;justify-content:space-between}header{padding:18px 5%;border-bottom:1px solid #dce4ed;background:white}strong{font-size:clamp(16px,3vw,23px)}strong span{color:#1363d1}a,button{color:#165bc3;text-decoration:none;font:inherit;cursor:pointer;padding:10px;border:none;border-radius:14px;background:transparent}button:hover,a:hover,.active{background:#dfecff}main{max-width:1040px;margin:5vh auto;display:grid;grid-template-columns:42% 1fr;gap:8%;padding:0 5%}svg{display:block;width:100%;border-radius:24px;box-shadow:0 14px 30px #092e5a25}h2{font-size:22px;margin:18px 0;overflow-wrap:anywhere}#play{border-radius:50%;background:#165ed4;color:white;width:64px;height:64px;font-size:24px}.tools button{font-size:15px}.tools .skip{font-size:23px;color:#14395b}input,audio{width:100%;accent-color:#165ed4}input{padding:13px 16px;border-radius:14px;border:1px solid #cfdae6;font:inherit}#seek{padding:0}small,p{color:#516b85;font-size:14px;line-height:1.65}nav{margin:15px 0}.row{border-bottom:1px solid #dbe4ed;padding:5px 0}.row button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}.heart{font-size:24px;color:#dc496a}#list{max-height:58vh;overflow:auto}.bar{gap:10px}#msg{min-height:1.6em;margin:8px 0}#volume{max-width:150px}#empty{padding:20px;background:#e5effb;border-radius:16px}button:disabled{opacity:.6} @media(max-width:720px){main{display:block;margin:20px auto;max-width:480px}svg{width:min(100%,29vh);margin:auto}#list{max-height:none}header a{font-size:14px;padding:6px}.tools button{padding:7px}h2{font-size:19px}section{margin-top:18px}}
-#covers{display:flex;gap:7px;justify-content:center;margin:14px auto 0}#covers button{padding:3px;border-radius:11px;border:2px solid transparent}#covers .pick{border-color:#1963d7}#covers img,.row img{display:block;width:36px;height:36px;border-radius:7px}#art{display:block;width:100%;border-radius:23px;box-shadow:0 12px 25px #12395b26}.row button:first-child{display:flex;gap:10px;align-items:center;min-width:0}.row img{flex:none}.row button{padding:8px}.row .dl{font-size:14px;flex:none}#batch{background:#165ed4;color:white;font-weight:600;font-size:15px}#status{margin:6px 0}#status:empty{display:none}#saveLink{display:block;text-align:center;background:#dceaff}#saveLink:not([href]){display:none}#msg{margin:4px 0}#files{padding:6px}#offline{padding:9px;color:#216250;background:#e7f5ec;border-radius:12px}#offline[hidden]{display:none}#track{font-size:20px;margin:13px 0}#local{margin-bottom:12px;width:100%;background:#eaf1fc}nav{margin:12px 0}#covers button:hover{background:#d6e7ff}article,section{min-width:0}@media(max-width:720px){#art{width:min(100%,27vh);margin:auto}#covers img{width:31px;height:31px}#covers{gap:4px}main{margin:15px auto}.bar button{padding:9px;font-size:15px}.bar .heart{font-size:24px}#covers button{padding:2px}section{margin-top:10px}}@media(max-width:360px){#covers img{width:26px;height:26px}.bar{flex-wrap:wrap}} .cache{background:#e6f1ff;border-radius:16px;padding:12px 15px;margin:4px 0 14px}.cache b{font-size:15px}.cache button#delta{background:#125bc7;color:white;padding:10px 12px}.cache summary,#report{font-size:14px;margin:7px 0;color:#335e8c;cursor:pointer}.cache input{width:auto}.cache #clear{color:#ae2842;background:white}nav{gap:4px;flex-wrap:wrap;justify-content:flex-start}nav button{font-size:14px;padding:9px 7px}.row button{flex:none}.row button:first-child{flex:1}.row .save{font-size:14px;color:#146454;padding:7px}.row .dl{color:#45647d}#batch{background:none;color:#24548c;font-weight:500}.row{min-height:60px}#list{max-height:48vh}.cache details p{margin:7px 0}#shell{font-size:13px;color:#416080} @media(max-width:760px){#list{max-height:none}.row button{padding:6px}.row img{width:30px;height:30px}nav button{font-size:13px;padding:8px 4px}.cache{padding:10px}.cache b{font-size:14px}.row button:first-child{font-size:15px}} #tips{max-width:900px;margin:12px auto;padding:12px 6%;line-height:1.7;background:#edf4ff}header{padding-top:max(14px,env(safe-area-inset-top))}#switch{font-size:14px;padding:6px}#install{font-size:14px;background:#e1edff}#list{padding-bottom:env(safe-area-inset-bottom)}.row button:first-child{overflow-wrap:anywhere}#delta{min-width:96px}#shell{font-size:13px}</style></head><body><header><strong><span>Gimmy Music</span> 吉米樂</strong><button id="install">安裝說明</button></header><div id="tips" hidden>iPhone 請用 Safari，點分享 → 加入主畫面，開啟「以 Web App 打開」。Android 請用 Chrome 選單安裝。安裝後請從主畫面開啟並同步歌曲，待離線啟動就緒後再斷網。</div><main><article>
+#covers{display:flex;gap:7px;justify-content:center;margin:14px auto 0}#covers button{padding:3px;border-radius:11px;border:2px solid transparent}#covers .pick{border-color:#1963d7}#covers img,.row img{display:block;width:36px;height:36px;border-radius:7px}#art{display:block;width:100%;border-radius:23px;box-shadow:0 12px 25px #12395b26}.row button:first-child{display:flex;gap:10px;align-items:center;min-width:0}.row img{flex:none}.row button{padding:8px}.row .dl{font-size:14px;flex:none}#batch{background:#165ed4;color:white;font-weight:600;font-size:15px}#status{margin:6px 0}#status:empty{display:none}#saveLink{display:block;text-align:center;background:#dceaff}#saveLink:not([href]){display:none}#msg{margin:4px 0}#files{padding:6px}#offline{padding:9px;color:#216250;background:#e7f5ec;border-radius:12px}#offline[hidden]{display:none}#track{font-size:20px;margin:13px 0}#local{margin-bottom:12px;width:100%;background:#eaf1fc}nav{margin:12px 0}#covers button:hover{background:#d6e7ff}article,section{min-width:0}@media(max-width:720px){#art{width:min(100%,27vh);margin:auto}#covers img{width:31px;height:31px}#covers{gap:4px}main{margin:15px auto}.bar button{padding:9px;font-size:15px}.bar .heart{font-size:24px}#covers button{padding:2px}section{margin-top:10px}}@media(max-width:360px){#covers img{width:26px;height:26px}.bar{flex-wrap:wrap}} .cache{background:#e6f1ff;border-radius:16px;padding:12px 15px;margin:4px 0 14px}.cache b{font-size:15px}.cache button#delta{background:#125bc7;color:white;padding:10px 12px}.cache summary,#report{font-size:14px;margin:7px 0;color:#335e8c;cursor:pointer}.cache input{width:auto}.cache #clear{color:#ae2842;background:white}nav{gap:4px;flex-wrap:wrap;justify-content:flex-start}nav button{font-size:14px;padding:9px 7px}.row button{flex:none}.row button:first-child{flex:1}.row .save{font-size:14px;color:#146454;padding:7px}.row .dl{color:#45647d}#batch{background:none;color:#24548c;font-weight:500}.row{min-height:60px}#list{max-height:48vh}.cache details p{margin:7px 0}#shell{font-size:13px;color:#416080} @media(max-width:760px){#list{max-height:none}.row button{padding:6px}.row img{width:30px;height:30px}nav button{font-size:13px;padding:8px 4px}.cache{padding:10px}.cache b{font-size:14px}.row button:first-child{font-size:15px}} #tips{max-width:900px;margin:12px auto;padding:12px 6%;line-height:1.7;background:#edf4ff}header{padding-top:max(14px,env(safe-area-inset-top))}#switch{font-size:14px;padding:6px}#install{font-size:14px;background:#e1edff}#list{padding-bottom:env(safe-area-inset-bottom)}.row button:first-child{overflow-wrap:anywhere}#delta{min-width:96px}#shell{font-size:13px}
+nav{display:grid;grid-template-columns:1fr 1fr 1.25fr;background:#e6edf6;padding:4px;border-radius:15px}
+nav button{font-size:15px;font-weight:600;min-height:40px;color:#425b79}
+nav button.active{background:white;color:#1055bd;box-shadow:0 2px 6px #15365816;border-radius:12px}
+#find{display:flex;align-items:center;background:white;border:1px solid #ccd9ea;border-radius:15px;overflow:hidden}
+#find:focus-within{border-color:#2466ca}
+#field{font:inherit;font-size:15px;color:#205391;background:white;border:0;border-right:1px solid #d3dfed;padding:0 7px}
+#search{border:0;min-width:0;padding:12px;outline:none}
+#results,#sub{font-size:14px}#results{margin-top:5px;min-height:42px}
+#sub{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-bottom:11px}
+#sub h3{width:100%;margin:5px 0;font-size:20px;overflow-wrap:anywhere}
+#sub button{padding:8px 10px}#sub .active,#run,.blue{background:#155ecb;color:white}
+#sub .danger,.danger{color:#ad2449}
+.row .info{flex:1;min-width:0}
+.info b,.info small,#track small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.info b{font-weight:600;color:#142f51}.info small,#track small{font-weight:400;margin-top:2px}
+.row .more{font-weight:700;letter-spacing:1px;min-width:40px;min-height:44px}
+.row .heart{min-width:40px;min-height:44px}
+#list .album{display:flex;width:100%;text-align:left;gap:12px;align-items:center;background:white;border:1px solid #e1e9f5;margin:6px 0;padding:12px}
+.album span:first-child{background:linear-gradient(135deg,#397add,#6747be);font-size:24px;color:white;border-radius:12px;padding:7px 14px}
+.album .info{min-width:0;flex:1}
+dialog{border:0;padding:18px 20px 24px;width:min(92%,420px);border-radius:22px;color:inherit;max-height:80vh;overscroll-behavior:contain}
+dialog::backdrop{background:#0a224965}dialog h2{font-size:19px;margin:8px 0 16px}#done{flex:none}
+#choices button{display:block;width:100%;margin:4px 0;text-align:left;overflow-wrap:anywhere;padding:12px;border-radius:10px}
+#choices button:not(.blue){background:#f1f6fd}#choices input{margin:5px 0 10px}
+#choices .blue{text-align:center}#choices small{display:block}
+[hidden]{display:none!important}
+@media(max-width:380px){nav button{font-size:13px}.row button:first-child{gap:6px;padding-left:0}.row .save{font-size:12px;padding:5px}}
+</style></head><body><header><strong><span>Gimmy Music</span> 吉米樂</strong><button id="install">安裝說明</button></header><div id="tips" hidden>iPhone 請用 Safari，點分享 → 加入主畫面，開啟「以 Web App 打開」。Android 請用 Chrome 選單安裝。安裝後請從主畫面開啟並同步歌曲，待離線啟動就緒後再斷網。</div><main><article>
 <img id="art" alt="歌曲封面"><div id="covers" aria-label="更換封面"></div>
 <div class="bar"><h2 id="track">吉米樂</h2><button class="heart" id="like" aria-label="收藏歌曲">♡</button></div><input id="seek" type="range" value="0" step="0.1" aria-label="播放進度"><div class="bar"><small id="now">0:00</small><small id="end">0:00</small></div><div class="tools"><button id="random">隨機</button><button class="skip" id="prev" aria-label="上一首">❮</button><button id="play" aria-label="播放或暫停">▶</button><button class="skip" id="next" aria-label="下一首">❯</button><button id="loop">順序</button></div><p id="msg" role="status"></p><div class="bar"><small>音量</small><input id="volume" type="range" min="0" max="1" step=".01" value="1" aria-label="音量"></div><audio id="audio" playsinline></audio></article>
-<section><div class="bar"><h2>音樂庫</h2><button id="batch">ZIP 備份</button><button id="sync">重新整理</button></div><div id="offline" hidden>離線播放 · 選取解壓縮後的音檔<input id="files" type="file" accept="audio/*,.m4a,.flac,.mp3,.wav,.ogg,.aac" multiple></div><p id="status" role="status"></p><a id="saveLink"></a><div class="cache"><div class="bar"><small id="shell">正在準備離線啟動</small><a id="switch" href="?offline=1">離線模式</a></div><div class="bar"><b id="summary">本機音樂</b><button id="delta">同步新歌</button></div><div id="report" role="status"></div><details><summary>儲存空間與下載設定</summary><p id="space"></p><label><input type="checkbox" id="wifi"> 僅使用 Wi-Fi 下載</label><p id="hint"></p><button id="clear">清除本機離線副本</button></details></div><input id="search" placeholder="搜尋歌名或歌手" type="search"><nav><button id="all">全部歌曲</button><button id="kept">已下載</button><button id="pending">待同步</button><button id="fav">我的最愛</button></nav><div id="list"></div><p>「存離線」保留在此裝置，「原檔」另存到下載資料夾。請勿清除網站資料。</p></section></main><script>
+<section><div class="bar"><h2>音樂庫</h2><button id="batch">ZIP 備份</button><button id="sync">重新整理</button></div><div id="offline" hidden>離線播放 · 選取解壓縮後的音檔<input id="files" type="file" accept="audio/*,.m4a,.flac,.mp3,.wav,.ogg,.aac" multiple></div><p id="status" role="status"></p><a id="saveLink"></a><div class="cache"><div class="bar"><small id="shell">正在準備離線啟動</small><a id="switch" href="?offline=1">離線模式</a></div><div class="bar"><b id="summary">本機音樂</b><button id="delta">同步新歌</button></div><div id="report" role="status"></div><details><summary>儲存空間與下載設定</summary><p id="space"></p><label><input type="checkbox" id="wifi"> 僅使用 Wi-Fi 下載</label><p id="hint"></p><button id="clear">清除本機離線副本</button></details></div><nav aria-label="音樂庫分頁"><button id="all">全部</button><button id="fav">收藏</button><button id="mix">播放清單</button></nav>
+<div hidden id="park"><button id="kept"></button><button id="pending"></button></div><div id="sub"></div>
+<div id="find"><select id="field" aria-label="搜尋範圍"><option value="any">全部</option><option value="title">歌名</option><option value="artist">歌手</option></select><input id="search" placeholder="搜尋歌名或歌手" aria-label="搜尋歌曲" type="search"></div>
+<div class="bar" id="results"><small id="hits" aria-live="polite"></small><button id="run">▶ 全部播放</button></div>
+<div id="list"></div>
+<dialog id="sheet" aria-labelledby="caption"><div class="bar"><h2 id="caption"></h2><button id="done">關閉</button></div><div id="choices"></div></dialog>
+<p>收藏和播放清單保存在此裝置。離線聆聽請先存離線，請勿清除網站資料。</p></section></main><script>
 const local=false;
 const query=new URLSearchParams(location.search),simulate=query.get('check'),disconnected=query.has('offline');window.gmCheck=simulate==='audio'?1:simulate==='update'?2:0;
 const endpoint='https://script.google.com/macros/s/AKfycbydvyyhNs09voWFbyqJl5piJsbRTyiaiyoTjbYo4Tu72KQKwxXMAIwOL8WQcynUppW9/exec';async function remote(method,id){if(disconnected||!navigator.onLine)throw Error('offline');const u=new URL(endpoint);u.searchParams.set('api',method);if(id)u.searchParams.set('id',id);const c=new AbortController(),timer=setTimeout(()=>c.abort(),120000);try{let response=await fetch(u,{cache:'no-store',credentials:'omit',signal:c.signal});if(!response.ok)throw Error('request');return await response.json()}finally{clearTimeout(timer)}}
@@ -11,8 +45,8 @@ let promptInstall=null;const install=document.getElementById('install'),shell=do
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)install.hidden=true;
 if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{shell.textContent='離線啟動已就緒'}).catch(()=>shell.textContent='離線啟動未就緒，請連線重試')}else shell.textContent='此瀏覽器不支援離線啟動';
 
-const $=id=>document.getElementById(id),a=$('audio'),note=s=>$('msg').textContent=s,queue=()=>songs.filter(s=>mode==='kept'?has(s):mode==='pending'?needed(s):mode==='fav'?s.liked:true);
-let songs=[],cur=null,fav=false,random=false,loop=0,url='',seq=0,busy=false,saving=false;
+const $=id=>document.getElementById(id),a=$('audio'),note=s=>$('msg').textContent=s,queue=()=>tracks(view()),playQueue=()=>tracks(playingView||view());
+let songs=[],cur=null,random=false,loop=0,url='',seq=0,busy=false,saving=false;
 const themes=['夕照海灣','星月山巒','晨霧松林','粉霞都會','沙丘落日','極光之夜','靛藍唱片'];
 function cover(i){const c=document.createElement('canvas');c.width=c.height=512;let x=c.getContext('2d'),seed=i+31,r=()=>((seed=seed*16807%2147483647)/2147483647),rect=(a,b,w,h,k)=>{x.fillStyle=k;x.fillRect(a,b,w,h)},disc=(a,b,s,k)=>{x.beginPath();x.arc(a,b,s,0,Math.PI*2);x.fillStyle=k;x.fill()},poly=(pts,k)=>{x.fillStyle=k;x.beginPath();for(let p of pts)x.lineTo(...p);x.closePath();x.fill()};let pal=['55abe2 ffedcf ff7046 569cba 1c83b4 0c5593 0a345b','111338 9982ce fcf1c7 7064a5 48447d 232958 101630','6cb7b4 fbf2d2 fff4b8 88b5a8 4d9182 286561 12383e','9c6ac8 ffb4a8 fff0bd ab678a 7c497c 482f6b 291e4b','f79263 ffe0a0 fff3c8 eaae63 ce6843 994342 602644','091633 2385a3 b1fee3 4874a4 2a5172 163553 081830','324dbc d19bcc ffffda 965aca 332e67 282042 121129'][i].split(' ').map(k=>'#'+k);let g=x.createLinearGradient(0,0,0,345);g.addColorStop(0,pal[0]);g.addColorStop(1,pal[1]);rect(0,0,512,512,g);
 if(i===1||i===5){for(let j=0;j<155;j++)disc(r()*512,r()*265,r()*1.7,'#fff9')}
@@ -23,19 +57,163 @@ if(i===6){disc(256,256,221,'#14132a');for(let j=0;j<70;j++){x.strokeStyle=j%4?'#
 return c.toDataURL('image/jpeg',.92)}
 const arts=themes.map((name,i)=>cover(i));let artIndex=0;function showArt(i){artIndex=i;$('art').src=arts[i];$('art').alt=themes[i];Array.from($('covers').children).forEach((b,j)=>b.classList.toggle('pick',i===j));meta()}
 themes.forEach((name,i)=>{let b=document.createElement('button'),img=new Image();img.src=arts[i];img.alt=name;b.title=name;b.append(img);b.onclick=()=>showArt(i);$('covers').append(b)});
-function meta(){try{if(cur&&navigator.mediaSession)navigator.mediaSession.metadata=new MediaMetadata({title:cur.name,artist:'Gimmy Music 吉米樂',artwork:[{src:arts[artIndex],sizes:'512x512',type:'image/jpeg'}]})}catch{}}
-function draw(){ $('track').textContent=cur?cur.name:'吉米樂';$('like').textContent=cur&&cur.liked?'♥':'♡';$('all').className=fav?'':'active';$('fav').className=fav?'active':'';$('all').textContent='全部歌曲 '+songs.length;$('fav').textContent='我的最愛 '+songs.filter(s=>s.liked).length;const list=$('list');list.replaceChildren();for(const t of queue().filter(s=>s.name.toLowerCase().includes($('search').value.trim().toLowerCase()))){let row=document.createElement('div'),b=document.createElement('button'),h=document.createElement('button');row.className='row'+(t===cur?' active':'');b.textContent=t.name;let img=new Image();img.alt='';img.src=arts[songs.indexOf(t)%arts.length];b.prepend(img);b.onclick=()=>t===cur?toggle():choose(t);h.textContent=t.liked?'♥':'♡';h.className='heart';h.setAttribute('aria-label','收藏 '+t.name);h.onclick=()=>like(t);row.append(b,saveButton(t));if(!local){let dl=document.createElement('button');dl.className='dl';dl.textContent='原檔';dl.title='下載 '+t.name;dl.onclick=()=>download([t],false);row.append(dl)}row.append(h);list.append(row)}counters();if(!list.childElementCount)list.innerHTML='<p id="empty">'+(!songs.length?(local?'請選取本機歌曲':'目前沒有上架的歌曲，請稍後重新整理。'):fav&&!queue().length?'按下歌曲旁的愛心來收藏。':mode==='pending'?'沒有待同步的歌曲':mode==='kept'?'尚未儲存離線歌曲':'找不到符合的歌曲。')+'</p>'}
-function like(t){if(!t)return;t.liked=!t.liked;draw();try{localStorage.setItem('gm.like.'+t.id,t.liked?'1':'0');note(t.liked?'已加入我的最愛':'已取消收藏')}catch{note('收藏僅限本次瀏覽')}}
+function meta(){try{if(cur&&navigator.mediaSession)navigator.mediaSession.metadata=new MediaMetadata({title:splitName(cur.name).title,artist:splitName(cur.name).artist||'Gimmy Music 吉米樂',artwork:[{src:arts[artIndex],sizes:'512x512',type:'image/jpeg'}]})}catch{}}
+
+const mixKey='gm.playlists.v1'+(window.gmCheck?'.test':'');
+let mixes=[],opened=null,playingView=null;
+function readMixes(){
+ try{const data=JSON.parse(localStorage.getItem(mixKey)||'[]');
+ if(Array.isArray(data))mixes=data.filter(p=>p&&typeof p.name==='string'&&Array.isArray(p.ids))}
+ catch{msg('無法讀取播放清單')}
+}
+function change(fn){
+ const copy=JSON.stringify(mixes);
+ fn();
+ try{localStorage.setItem(mixKey,JSON.stringify(mixes))}
+ catch{mixes=JSON.parse(copy);alert('無法儲存，請檢查瀏覽器儲存空間。');return false}
+ draw();return true
+}
+function splitName(name){
+ const full=name.replace(/\.(mp3|aac|m4a|ogg|wav|flac)$/i,'').trim();
+ const parts=full.split(/\s*[_＿+＋]\s*|\s+[-–—]\s+/).map(v=>v.trim()).filter(Boolean);
+ return {title:parts.shift()||full,artist:parts.join('、')}
+}
+const norm=s=>s.normalize('NFKC').toLowerCase().trim();
+const selected=()=>mixes.find(p=>p.id===opened);
+const view=()=>({type:mode,id:opened,term:$('search').value,field:$('field').value});
+function matches(t,term,field){
+ const data=splitName(t.name);
+ const value=norm(data[field]|| (field==='any'?t.name+' '+data.title+' '+data.artist:''));
+ return norm(term).split(/\s+/).every(w=>value.includes(w))
+}
+function tracks({type,id,term,field}){
+ let items=songs;
+ if(type==='mix'){
+ const byId=new Map(songs.map(t=>[t.id,t]));
+ items=(mixes.find(p=>p.id===id)?.ids||[]).map(k=>byId.get(k)).filter(Boolean)
+ }
+ return items.filter(t=>(!(disconnected||navigator.onLine===false)||has(t))&&
+ (type==='fav'?t.liked:type==='kept'?has(t):type==='pending'?needed(t):true)&&matches(t,term,field))
+}
+function el(tag,label,cls){let e=document.createElement(tag);if(label!=null)e.textContent=label;if(cls)e.className=cls;return e}
+function btn(label,fn,cls){let b=el('button',label,cls);b.onclick=fn;return b}
+function visit(type,id=null){
+ mode=type;opened=id;$('search').value='';$('field').value='any';$('list').scrollTop=0;draw()
+}
+function info(title,artist){
+ let s=el('span',null,'info');s.append(el('b',title),el('small',artist));return s
+}
+function sheet(title){
+ $('caption').textContent=title;
+ const box=$('choices');box.replaceChildren();
+ if(!$('sheet').open)$('sheet').showModal();
+ $('sheet').scrollTop=0;return box
+}
+function closeSheet(){$('sheet').close()}
+$('done').onclick=closeSheet;
+function nameForm(p,t){
+ const box=sheet(p?'重新命名':'新增播放清單'),form=el('form'),input=el('input'),err=el('small');
+ input.placeholder='例如：通勤、運動、睡前';input.setAttribute('aria-label','清單名稱');input.required=true;input.maxLength=40;input.value=p?p.name:'';
+ form.append(input,err,el('button',p?'儲存':t?'建立並加入':'建立','blue'));box.append(form);
+ form.onsubmit=e=>{
+ e.preventDefault();const name=input.value.trim();
+ if(!name||mixes.some(m=>m!==p&&norm(m.name)===norm(name))){err.textContent='請輸入不重複的清單名稱';return}
+ const item={id:crypto.randomUUID(),name,ids:t?[t.id]:[]};
+ if(change(()=>{if(p)p.name=name;else mixes.push(item)})){
+ closeSheet();if(!p&&!t)visit('mix',item.id);if(t)msg('已加入「'+name+'」')
+ }
+ };input.focus()
+}
+function membership(p,t,button,label){
+ const included=p.ids.includes(t.id);
+ button.textContent=(included?'✓ 已加入 · ':'＋ ')+label;
+ button.setAttribute('aria-pressed',String(included));
+ button.onclick=()=>{if(change(()=>{if(included)p.ids=p.ids.filter(id=>id!==t.id);else p.ids.push(t.id)}))membership(p,t,button,label)}
+}
+function picker(p){
+ const box=sheet('加入歌曲 · '+p.name),input=el('input'),items=el('div');
+ input.type='search';input.placeholder='搜尋歌名或歌手';input.setAttribute('aria-label','搜尋要加入的歌曲');
+ box.append(input,el('small','點選加入，再點一次即可移除。'),items);
+ input.oninput=()=>{
+ items.replaceChildren();
+ for(const t of tracks({type:'all',term:input.value,field:'any'})){
+ const b=el('button'),d=splitName(t.name);membership(p,t,b,[d.title,d.artist].filter(Boolean).join(' · '));items.append(b)
+ }
+ if(!items.childElementCount)items.textContent='沒有符合的歌曲'
+ };input.oninput()
+}
+function options(t){
+ const p=selected(),box=sheet(splitName(t.name).title);
+ if(p&&mode==='mix'){
+ const i=p.ids.indexOf(t.id);
+ for(const d of [-1,1])if(i>=0&&i+d>=0&&i+d<p.ids.length)box.append(btn(d<0?'上移一首':'下移一首',()=>{
+ change(()=>{p.ids.splice(i,1);p.ids.splice(i+d,0,t.id)});closeSheet()
+ }));
+ }
+ box.append(el('small','播放清單 · 再點已加入的清單即可移除'));
+ for(const m of mixes){const b=el('button');membership(m,t,b,m.name);box.append(b)}
+ box.append(btn('＋ 新增播放清單',()=>nameForm(null,t),'blue'),btn('下載原檔',()=>{closeSheet();download([t],false)}))
+}
+function startTrack(t){playingView=view();if(t===cur&&url&&a.paused)play();else choose(t)}
+function draw(){
+ const d=cur&&splitName(cur.name);
+ $('track').textContent=d?d.title:'吉米樂';
+ if(d)$('track').append(el('small',d.artist||'未標示歌手'));
+ $('like').textContent=cur&&cur.liked?'♥':'♡';
+ $('like').setAttribute('aria-pressed',String(!!cur?.liked));
+ counters();
+ const list=$('list'),sub=$('sub'),p=selected(),home=mode==='mix'&&!p;
+ $('park').append($('kept'),$('pending'));list.replaceChildren();sub.replaceChildren();
+ $('mix').className=mode==='mix'?'active':'';
+ $('all').className=['all','kept','pending'].includes(mode)?'active':'';
+ for(const id of ['all','mix','fav'])$(id).setAttribute('aria-pressed',String($(id).className==='active'));
+ $('results').hidden=$('find').hidden=home;
+ if(home){
+ sub.append(btn('＋ 新增播放清單',()=>nameForm(),'blue'));
+ for(const m of mixes){
+ const b=btn('',()=>visit('mix',m.id),'album');
+ b.append(el('span','♫'),info(m.name,m.ids.length+' 首'),el('span','›'));list.append(b)
+ }
+ if(!mixes.length)list.append(el('p','建立第一張清單，收錄通勤、運動或睡前想聽的歌。'));
+ return
+ }
+ if(mode==='mix'){
+ sub.append(btn('‹ 所有清單',()=>visit('mix')),el('h3',p.name),btn('＋ 加入歌曲',()=>picker(p),'blue'),btn('重新命名',()=>nameForm(p)),btn('刪除',()=>{
+ if(confirm('刪除清單「'+p.name+'」？歌曲和收藏會保留。')&&change(()=>{mixes=mixes.filter(m=>m.id!==p.id)}))visit('mix')
+ },'danger'))
+ }else if(mode==='fav')sub.append(el('h3','我的收藏'));
+ else sub.append(btn('所有歌曲',()=>visit('all'),mode==='all'?'active':''),$('kept'),$('pending'));
+ const items=queue();
+ $('hits').textContent=($('search').value.trim()?'找到 ':'共 ')+items.length+' 首';
+ $('run').disabled=!items.length;
+ $('run').onclick=()=>startTrack(items[0]);
+ for(const t of items){
+ const data=splitName(t.name),row=el('div',null,'row'+(t===cur?' active':''));
+ const b=btn('',()=>{if(t===cur&&url&&!a.paused){playingView=view();toggle()}else startTrack(t)});
+ const img=new Image();img.alt='';img.src=arts[songs.indexOf(t)%arts.length];
+ b.append(img,info(data.title,data.artist||'未標示歌手'));
+ const h=btn(t.liked?'♥':'♡',()=>like(t),'heart');
+ h.setAttribute('aria-label','收藏 '+t.name);h.setAttribute('aria-pressed',String(!!t.liked));
+ const more=btn('•••',()=>options(t),'more');more.setAttribute('aria-label','播放清單與更多選項 '+t.name);
+ row.append(b,saveButton(t),h,more);list.append(row)
+ }
+ if(!items.length){
+ const empty=el('p',$('search').value.trim()?'找不到符合的歌曲，請試試其他關鍵字。':(disconnected||!navigator.onLine)?'這裡沒有可離線播放的歌曲。':mode==='fav'?'點歌曲旁的 ♡，就能在這裡找到它。':mode==='mix'?'點「加入歌曲」開始選歌。':mode==='kept'?'尚未儲存離線歌曲':mode==='pending'?'沒有待同步的歌曲':'目前沒有歌曲，請重新整理。');
+ empty.id='empty';list.append(empty)
+ }
+}
+
+function like(t){if(!t)return;t.liked=!t.liked;draw();try{localStorage.setItem('gm.like.'+t.id,t.liked?'1':'0');note(t.liked?'已加入收藏':'已取消收藏')}catch{note('收藏僅限本次瀏覽')}}
 
 function choose(t,start=true){seq++;busy=false;a.pause();a.removeAttribute('src');a.load();if(url)URL.revokeObjectURL(url);url='';cur=t;showArt(t?songs.indexOf(t)%arts.length:0);draw();progress();if(start&&t)toggle()}
 function play(){a.play().catch(e=>{if(e.name==='NotAllowedError')note('已載入，請再按播放');else if(e.name!=='AbortError')note('此裝置無法播放這個格式')})}
-function toggle(){if(!cur)return note('請先選取歌曲');if(busy)return;if(url)return a.paused?play():a.pause();let n=++seq;busy=true;note('歌曲載入中…');const ready=blob=>{if(n!==seq)return;busy=false;url=URL.createObjectURL(blob);a.src=url;play()};if(cur.file)return ready(cur.file);fetchAudio(cur).then(ready).catch(()=>{if(n===seq){busy=false;note('讀取失敗，請稍後重試')}})}
-function step(d,auto=false){let q=queue(),i=q.indexOf(cur);if(!q.length)return note('清單中沒有歌曲');if(auto&&loop===2){a.currentTime=0;play();return}if(auto&&!random&&!loop&&i===q.length-1){a.currentTime=0;return}let j=random&&q.length>1?(i+1+Math.floor(Math.random()*(q.length-1)))%q.length:(i+d+q.length)%q.length;choose(q[j])}
+function toggle(){if(!cur)return note('請先選取歌曲');if(!playingView)playingView=queue().includes(cur)?view():{type:"all",term:"",field:"any"};if(busy)return;if(url)return a.paused?play():a.pause();let n=++seq;busy=true;note('歌曲載入中…');const ready=blob=>{if(n!==seq)return;busy=false;url=URL.createObjectURL(blob);a.src=url;play()};if(cur.file)return ready(cur.file);fetchAudio(cur).then(ready).catch(()=>{if(n===seq){busy=false;note('讀取失敗，請稍後重試')}})}
+function step(d,auto=false){let q=playQueue(),i=q.indexOf(cur);if(!q.length)return note('清單中沒有歌曲');if(i<0)return choose(q[d<0?q.length-1:0]);if(auto&&loop===2){a.currentTime=0;play();return}if(auto&&!random&&!loop&&i===q.length-1){a.currentTime=0;return}let j=random&&q.length>1?(i+1+Math.floor(Math.random()*(q.length-1)))%q.length:(i+d+q.length)%q.length;choose(q[j])}
 const time=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');function progress(){let d=Number.isFinite(a.duration)?a.duration:0;$('seek').disabled=!d;$('seek').max=d;$('seek').value=a.currentTime;$('now').textContent=time(a.currentTime);$('end').textContent=time(d)}
-a.onloadedmetadata=a.ontimeupdate=progress;a.onplay=()=>{$('play').textContent='Ⅱ';note('')};a.onpause=()=>$('play').textContent='▶';a.onended=()=>step(1,true);a.onerror=()=>{if(url)note('無法解碼，請改用 MP3')};$('seek').oninput=e=>a.currentTime=+e.target.value;$('volume').oninput=e=>a.volume=+e.target.value;$('play').onclick=toggle;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('random').onclick=()=>{random=!random;$('random').classList.toggle('active',random)};$('loop').onclick=()=>{loop=(loop+1)%3;$('loop').textContent=['順序','循環','單曲'][loop]};$('like').onclick=()=>like(cur);$('sync').onclick=sync;$('search').oninput=draw;for(const id of ['all','fav'])$(id).onclick=()=>{fav=id==='fav';$('search').value='';draw()};progress();showArt(0)
+a.onloadedmetadata=a.ontimeupdate=progress;a.onplay=()=>{$('play').textContent='Ⅱ';note('')};a.onpause=()=>$('play').textContent='▶';a.onended=()=>step(1,true);a.onerror=()=>{if(url)note('無法解碼，請改用 MP3')};$('seek').oninput=e=>a.currentTime=+e.target.value;$('volume').oninput=e=>a.volume=+e.target.value;$('play').onclick=toggle;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('random').onclick=()=>{random=!random;$('random').classList.toggle('active',random)};$('loop').onclick=()=>{loop=(loop+1)%3;$('loop').textContent=['順序','循環','單曲'][loop]};$('like').onclick=()=>like(cur);$('sync').onclick=sync;$('search').oninput=draw;$('field').onchange=draw;progress();showArt(0)
 const memory=new Map(),loading=new Map();
 async function fetchAudio(t,force=false){if(db&&has(t)&&(!needed(t)||!force)){const blob=await tx(['data'],s=>s('data').get(t.id));if(blob)return blob;saved.delete(t.id)}if(t.file)return t.file;if(disconnected)throw Error('offline');let k=key(t);if(memory.has(k))return memory.get(k);if(loading.has(k))return loading.get(k);let promise=remote('song',t.id).then(r=>{let bytes=atob(r.data),u=new Uint8Array(bytes.length);for(let i=0;i<bytes.length;i++)u[i]=bytes.charCodeAt(i);if(u.length!==t.size||t.rev!==r.rev)throw Error('版本變更');let blob=new Blob([u],{type:r.type});if(memory.size>=3)memory.delete(memory.keys().next().value);memory.set(k,blob);return blob}).finally(()=>loading.delete(k));loading.set(k,promise);return promise}
-function warm(){if(disconnected||!wifiOK()||local||random||loop===2||!cur||navigator.connection?.saveData||navigator.onLine===false)return;let q=queue(),t=q[q.indexOf(cur)+1]||(loop===1&&q[0]);if(t&&t!==cur)fetchAudio(t).catch(()=>{})}
+function warm(){if(disconnected||!wifiOK()||local||random||loop===2||!cur||navigator.connection?.saveData||navigator.onLine===false)return;let q=playQueue(),t=q[q.indexOf(cur)+1]||(loop===1&&q[0]);if(t&&t!==cur)fetchAudio(t).catch(()=>{})}
 a.addEventListener('playing',()=>{meta();warm();if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'});a.addEventListener('pause',()=>{if(navigator.mediaSession)navigator.mediaSession.playbackState='paused'});
 if(navigator.mediaSession)for(let [key,fn] of Object.entries({play:()=>{if(a.paused)toggle()},pause:()=>a.pause(),previoustrack:()=>step(-1),nexttrack:()=>step(1),seekto:e=>{if(Number.isFinite(e.seekTime))a.currentTime=e.seekTime},seekbackward:e=>a.currentTime=Math.max(0,a.currentTime-(e.seekOffset||10)),seekforward:e=>a.currentTime=Math.min(a.duration,a.currentTime+(e.seekOffset||10))}))try{navigator.mediaSession.setActionHandler(key,fn)}catch{}
 if(local){$('sync').hidden=$('batch').hidden=true;$('offline').hidden=false;$('files').onchange=e=>{songs=Array.from(e.target.files).filter(f=>/\.(mp3|wav|ogg|flac|m4a|aac)$/i.test(f.name)).map(f=>({file:f,name:f.name.replace(/\.[^.]+$/,''),id:f.name+f.size}));try{for(const t of songs)t.liked=localStorage.getItem('gm.like.'+t.id)==='1'}catch{}fav=false;choose(songs[0]||null,false);note('已選取 '+songs.length+' 首歌')};draw()}
@@ -46,7 +224,7 @@ return {async add(name,blob){let bytes=new Uint8Array(await blob.arrayBuffer()),
 let working=false,stop=false;const statusText=t=>$('status').textContent=t;
 function sendFile(blob,name){let link=$('saveLink');if(link.href)URL.revokeObjectURL(link.href);link.href=URL.createObjectURL(blob);link.download=name;link.textContent='未開始下載？點此儲存 '+name;link.click()}
 async function download(list,batch){if(working)return;if(!wifiOK())return statusText('目前僅限 Wi-Fi 下載');if(!list.length)return statusText('目前沒有可下載的歌曲');let total=list.reduce((n,t)=>n+t.size,0);if(batch&&(total>4000000000||list.length>65000))return statusText('清單過大，請用搜尋或收藏分批下載');working=true;stop=false;$('batch').textContent='取消下載';let z=batch?archive():null,fail=[],done=0;try{for(let t of list){if(!wifiOK())stop=true;if(stop)break;statusText('準備中 '+(done+fail.length+1)+' / '+list.length+' · '+(total/1048576).toFixed(1)+' MB');let blob;try{blob=await fetchAudio(t,!t.gone)}catch{fail.push(t.name);continue}if(stop)break;let name=t.filename.replace(/[\\/:*?"<>|]/g,'_');if(batch)await z.add(String(done+1).padStart(3,'0')+' - '+name,blob);else sendFile(blob,name);done++}if(stop)return statusText('已取消下載');if(done&&batch){await z.add('Gimmy-Music.html',new Blob([offlinePage],{type:'text/html'}));sendFile(z.finish(),'Gimmy-Music.zip')}statusText('已備妥 '+done+' 首'+(fail.length?'，下載失敗：'+fail.join('、'):'，請查看下載項目'))}catch{statusText('打包失敗，請縮小清單後重試')}finally{working=false;$('batch').textContent='ZIP 備份'}}
-$('batch').onclick=()=>{if(working){stop=true;statusText('正在取消…');return}download(queue().filter(t=>t.name.toLowerCase().includes($('search').value.trim().toLowerCase())),true)};
+$('batch').onclick=()=>{if(working){stop=true;statusText('正在取消…');return}download(queue(),true)};
 function soundCheck(){let u=new Uint8Array(44+12000*8),v=new DataView(u.buffer);for(let [k,s] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])u.set(new TextEncoder().encode(s),k);for(let [k,n] of [[4,u.length-8],[16,16],[24,12000],[28,12000],[40,u.length-44]])v.setUint32(k,n,true);u[20]=1;u[22]=1;u[32]=1;u[34]=8;for(let i=44;i<u.length;i++)u[i]=128+6*Math.sin(i*.23)*Math.exp(-(i%12000)/2400);songs=['左岸測試','右岸測試'].map((name,i)=>({name,filename:name+'.wav',file:new Blob([u],{type:'audio/wav'}),size:u.length,id:'check'+i}));choose(songs[0],false);note('本機測試音 · 8 秒')}
 
 const saved=new Map(),dbName='GimmyOffline4'+(window.gmCheck?'Test':''),mb=n=>(n/1048576).toFixed(1)+' MB';let db,mode='all',running=false,cancelled=false,currentSave='',refreshing=false,catalog=[],available=false;
@@ -54,16 +232,16 @@ const msg=t=>$('report').textContent=t,has=t=>saved.has(t.id),key=t=>t.id+'@'+t.
 function openDB(){return new Promise((ok,bad)=>{let r=indexedDB.open(dbName,1);r.onupgradeneeded=()=>{for(let k of ['info','data','catalog'])r.result.createObjectStore(k)};r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error);r.onblocked=()=>bad(Error('blocked'))})}
 function tx(keys,fn,write=false){return new Promise((ok,bad)=>{let t=db.transaction(keys,write?'readwrite':'readonly'),r=fn(k=>t.objectStore(k));t.oncomplete=()=>ok(r?.result);t.onabort=()=>bad(t.error);t.onerror=()=>bad(t.error)})}
 function rebuild(){let ids=new Set(catalog.map(t=>t.id));songs=[...catalog,...Array.from(saved.values()).filter(t=>!ids.has(t.id)).map(t=>({...t,gone:true}))];try{for(let t of songs)t.liked=localStorage.getItem('gm.like.'+t.id)==='1'}catch{}let next=songs.find(t=>cur&&t.id===cur.id);if(next)cur=next;else choose(queue()[0]||songs[0]||null,false);draw()}
-function counters(){let todo=songs.filter(needed),used=Array.from(saved.values()).reduce((n,t)=>n+t.size,0),updates=todo.filter(has).length;$('summary').textContent='已下載 '+saved.size+' 首 · '+mb(used);$('delta').textContent=running?'停止同步':!db?'無法儲存':todo.length?'同步 '+todo.length+' 首':'檢查更新';$('delta').disabled=!db||refreshing;$('space').textContent='尚未下載 '+(todo.length-updates)+' 首，更新 '+updates+' 首，共需下載 '+mb(todo.reduce((s,t)=>s+t.size,0))+'。移除只影響本機。';$('clear').disabled=running||!saved.size;for(let [id,label,n] of [['all','全部',songs.length],['kept','已下載',saved.size],['pending','待同步',todo.length],['fav','最愛',songs.filter(t=>t.liked).length]]){$(id).className=mode===id?'active':'';$(id).textContent=label+' '+n}}
+function counters(){let todo=songs.filter(needed),used=Array.from(saved.values()).reduce((n,t)=>n+t.size,0),updates=todo.filter(has).length;$('summary').textContent='已下載 '+saved.size+' 首 · '+mb(used);$('delta').textContent=running?'停止同步':!db?'無法儲存':todo.length?'同步 '+todo.length+' 首':'檢查更新';$('delta').disabled=!db||refreshing;$('space').textContent='尚未下載 '+(todo.length-updates)+' 首，更新 '+updates+' 首，共需下載 '+mb(todo.reduce((s,t)=>s+t.size,0))+'。移除只影響本機。';$('clear').disabled=running||!saved.size;for(let [id,label,n] of [['all','全部',songs.length],['kept','已下載',saved.size],['pending','待同步',todo.length],['fav','收藏',songs.filter(t=>t.liked).length]]){$(id).className=mode===id?'active':'';$(id).textContent=label+' '+n}}
 function saveButton(t){let b=document.createElement('button');b.className='save';b.disabled=running||!db;b.textContent=currentSave===t.id?'下載中':!has(t)?'存離線':mode==='kept'?'移除':needed(t)?'更新':'已下載';b.title=b.textContent+' · '+t.name;b.onclick=()=>{if(has(t)&&(mode==='kept'||!needed(t)))removeLocal(t);else storeSongs([t])};return b}
 async function removeLocal(t){if(running||!confirm(t?'移除本機的「'+t.name+'」？雲端不受影響。':'清除全部本機離線歌曲？雲端不受影響。'))return;try{await tx(['info','data'],s=>{for(let k of ['info','data'])t?s(k).delete(t.id):s(k).clear()},true);if(t)saved.delete(t.id);else saved.clear();memory.clear();rebuild();msg('已移除本機副本')}catch{msg('移除失敗，請重試')}}
 function wifiOK(){return !$('wifi').checked||navigator.connection?.type==='wifi'}
 async function storeSongs(list){if(running||!db)return;if(!wifiOK())return msg('僅限 Wi-Fi，目前暫停下載');running=true;cancelled=false;let count=0,fail=0;try{for(let t of list){if(cancelled||!wifiOK()||(!navigator.onLine&&!t.file))break;if(!needed(t))continue;currentSave=t.id;msg('下載中 '+(count+fail+1)+' / '+list.length+' · '+t.name);draw();try{let blob=await fetchAudio(t,true);if(cancelled||!wifiOK())break;if(blob.size!==t.size)throw Error('size');let {file,...info}=t;await tx(['info','data'],s=>{s('data').put(blob,t.id);s('info').put(info,t.id)},true);saved.set(t.id,info);count++}catch(e){fail++;if(e?.name==='QuotaExceededError'){msg('裝置空間不足，已保留成功下載的歌曲。');return}}}msg((cancelled||!wifiOK()||!navigator.onLine?'已暫停 · ':'')+'本次保存 '+count+' 首'+(fail?'，失敗 '+fail+' 首，請重新同步':''))}finally{currentSave='';running=false;draw()}}
-async function sync(){if(disconnected||refreshing||running||window.gmCheck)return;refreshing=true;$('sync').disabled=true;counters();try{let list=await remote('library');if(!Array.isArray(list))throw Error();catalog=list;available=true;if(db)await tx(['catalog'],s=>s('catalog').put(list,'all'),true).catch(()=>{});rebuild();let todo=songs.filter(needed);msg(todo.length?'新歌 '+todo.filter(t=>!has(t)).length+' 首 · 待更新 '+todo.filter(has).length+' 首 · '+mb(todo.reduce((n,t)=>n+t.size,0)):'本機已是最新版本')}catch{available=false;msg('無法連線，顯示本機保存的清單');if(saved.size)mode='kept';rebuild()}finally{refreshing=false;$('sync').disabled=false;counters()}}
+async function sync(){if(disconnected||refreshing||running||window.gmCheck)return;refreshing=true;$('sync').disabled=true;counters();try{let list=await remote('library');if(!Array.isArray(list))throw Error();catalog=list;available=true;if(db)await tx(['catalog'],s=>s('catalog').put(list,'all'),true).catch(()=>{});rebuild();let todo=songs.filter(needed);msg(todo.length?'新歌 '+todo.filter(t=>!has(t)).length+' 首 · 待更新 '+todo.filter(has).length+' 首 · '+mb(todo.reduce((n,t)=>n+t.size,0)):'本機已是最新版本')}catch{available=false;msg('無法連線，顯示本機保存的清單');if(saved.size&&mode==='all')mode='kept';rebuild()}finally{refreshing=false;$('sync').disabled=false;counters()}}
 async function start(){try{db=await openDB();for(let t of await tx(['info'],s=>s('info').getAll()))saved.set(t.id,t);catalog=await tx(['catalog'],s=>s('catalog').get('all'))||[]}catch{db=null}if(disconnected||!navigator.onLine)mode='kept';rebuild();if(disconnected){$('delta').hidden=$('sync').hidden=true;$('switch').href=simulate?'?check=audio':'./';$('switch').textContent='回到線上';msg('離線模式 · 只播放本機歌曲');return}if(window.gmCheck){$('switch').href='?check=audio&offline=1';soundCheck();catalog=songs.map((s,i)=>({...s,rev:window.gmCheck===2&&i===0?2:1}));rebuild();return}if(navigator.onLine)sync();else msg('離線模式 · 播放已下載的歌曲')}
-for(let id of ['all','kept','pending','fav'])$(id).onclick=()=>{mode=id;fav=id==='fav';$('search').value='';draw()};$('clear').onclick=()=>removeLocal(null);$('delta').onclick=async()=>{if(running){cancelled=true;msg('正在停止同步…');return}if(!window.gmCheck&&navigator.onLine)await sync();if(!available&&!window.gmCheck)return msg('請連網後再同步');let todo=songs.filter(needed);if(todo.length)storeSongs(todo);else msg('本機已是最新版本，沒有重複下載')};
+for(let id of ['all','kept','pending','fav','mix'])$(id).onclick=()=>visit(id);$('clear').onclick=()=>removeLocal(null);$('delta').onclick=async()=>{if(running){cancelled=true;msg('正在停止同步…');return}if(!window.gmCheck&&navigator.onLine)await sync();if(!available&&!window.gmCheck)return msg('請連網後再同步');let todo=songs.filter(needed);if(todo.length)storeSongs(todo);else msg('本機已是最新版本，沒有重複下載')};
 let net=navigator.connection;if(!net||!net.type){$('wifi').disabled=true;$('hint').textContent='此瀏覽器無法判斷 Wi-Fi，請自行確認網路後再下載。'}else{try{$('wifi').checked=localStorage.gmWifi==='1'}catch{}$('wifi').onchange=()=>{try{localStorage.gmWifi=$('wifi').checked?'1':'0'}catch{}};$('hint').textContent='只在確認連上 Wi-Fi 時下載。'}
-window.addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!disconnected&&navigator.onLine&&!working&&!running&&Date.now()-lastCheck>300000){lastCheck=Date.now();sync()}});let lastCheck=Date.now();window.addEventListener('offline',()=>{mode='kept';if(cur&&!has(cur)&&a.paused)choose(queue()[0]||null,false);draw();msg('離線中，僅列出本機歌曲')});
-start();
+window.addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!disconnected&&navigator.onLine&&!working&&!running&&Date.now()-lastCheck>300000){lastCheck=Date.now();sync()}});let lastCheck=Date.now();window.addEventListener('offline',()=>{if(mode==='all'||mode==='pending')mode='kept';if(cur&&!has(cur)&&a.paused)choose(queue()[0]||null,false);draw();msg('離線中，僅列出本機歌曲')});
+readMixes();start();
 </script></body></html>
 
