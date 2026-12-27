@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=13, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=14, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -11,7 +11,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  await self.skipWaiting();
 })()));
 self.addEventListener('message',e=>{
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'MP3 邊載入邊播放，支援進度拖曳與完整檔案備援。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'新增快速起播，可預存歌單開頭，播放時從 Google Drive 接續下載。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
@@ -35,7 +35,19 @@ function unpack(text){
  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
  return out
 }
+const leadCache='gimmy-leads-v1',leadLimit=1572864;
+async function seed(j){
+ try{
+  const store=await caches.open(leadCache),res=await store.match(root+'__lead/'+encodeURIComponent(j.key));
+  if(!res||j.done||j.failed||j.fill)return;
+  const head=new Uint8Array(await res.arrayBuffer());
+  if(j.fill||j.failed||head.length!==Math.min(leadLimit,j.size-1))return;
+  j.buf.set(head);j.fill=head.length;j.seeded=head.length;
+  for(const fn of [...j.readers])fn()
+ }catch{}
+}
 async function receive(j){
+ let received=0;
  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),120000);
  try{
   const u=new URL(relay);u.searchParams.set('api','song');u.searchParams.set('id',j.id);
@@ -59,17 +71,28 @@ async function receive(j){
    const n=stop<0?pending.length-pending.length%4:stop;
    if(n){
     const chunk=unpack(pending.slice(0,n));
-    if(j.fill+chunk.length>j.size)throw Error('size');
-    j.buf.set(chunk,j.fill);j.fill+=chunk.length;
-    for(const fn of [...j.readers])fn()
+    if(received+chunk.length>j.size)throw Error('size');
+    if(j.intro){
+     const left=j.buf.length-received;
+     j.buf.set(chunk.subarray(0,left),received);received+=Math.min(left,chunk.length);
+     if(received===j.buf.length){j.done=true;abort.abort();return}
+     continue
+    }
+    if(received<j.seeded){
+     const n=Math.min(chunk.length,j.seeded-received);
+     for(let i=0;i<n;i++)if(chunk[i]!==j.buf[received+i])throw Error('changed');
+    }
+    j.buf.set(chunk,received);received+=chunk.length;
+    if(received>j.fill){j.fill=received;for(const fn of [...j.readers])fn()}
    }
    pending=pending.slice(n);
    if(stop>=0)ended=true
   }
-  if(!ended||j.fill!==j.size||!/^"\s*}\s*$/.test(pending))throw Error('incomplete');
+  if(!ended||received!==j.size||!/^"\s*}\s*$/.test(pending))throw Error('incomplete');
   j.done=true;j.last=Date.now();pruneJobs()
  }catch(err){
-  abort.abort();jobs.delete(j.key);j.failed=true
+  abort.abort();if(!j.intro)jobs.delete(j.key);j.failed=true;
+  if(j.seeded)try{await (await caches.open(leadCache)).delete(root+'__lead/'+encodeURIComponent(j.key))}catch{}
  }finally{
   clearTimeout(timer);for(const fn of [...j.readers])fn()
  }
@@ -91,12 +114,17 @@ function media(e,u){
  const options={headers,status:range?206:200};
  if(e.request.method==='HEAD')return new Response(null,options);
  const key=id+'@'+rev+'-'+size;
+ if(u.searchParams.get('intro')==='1'){
+  if(size<65536)return new Response(null,{status:400});
+  const intro={id,rev,size,key,intro:true,buf:new Uint8Array(Math.min(leadLimit,size-1)),readers:new Set()};
+  return receive(intro).then(()=>intro.done?new Response(intro.buf,{headers:{'X-Gimmy-Intro':'1','Cache-Control':'no-store'}}):new Response(null,{status:502}))
+ }
  pruneJobs();
  let j=jobs.get(key);
  if(!j){
   if([...jobs.values()].filter(x=>!x.done).length>=4)return new Response(null,{status:503});
   j={key,id,rev,size,buf:new Uint8Array(size),fill:0,readers:new Set()};
-  jobs.set(key,j);j.task=receive(j)
+  jobs.set(key,j);j.task=Promise.all([seed(j),receive(j)])
  }else{jobs.delete(key);jobs.set(key,j)}
  j.last=Date.now();e.waitUntil(j.task);
  let cursor=start,pump;
