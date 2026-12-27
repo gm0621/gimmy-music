@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=33, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=34, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -13,7 +13,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 const introTasks=new Map();
 self.addEventListener('message',e=>{
  if(e.data?.cancelIntro&&e.source?.id)introTasks.get(e.source.id+':'+e.data.cancelIntro)?.abort();
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'支援 Google Drive 分段直連，無法直連時自動使用原播放方式。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'優先使用 Cloudflare Workers 串流，服務忙碌或額度用完時自動切回 Apps Script。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
@@ -95,15 +95,14 @@ async function receive(j){
   if(!ended||received!==j.size||!/^"\s*}\s*$/.test(pending))throw Error('incomplete');
   j.done=true;j.last=Date.now();pruneJobs()
  }catch(err){
-  abort.abort();if(!j.intro)jobs.delete(j.key);j.failed=true;
-  if(j.seeded)try{await (await caches.open(leadCache)).delete(root+'__lead/'+encodeURIComponent(j.key))}catch{}
+  abort.abort();if(!j.intro)jobs.delete(j.jobKey||j.key);j.failed=true;
+  if(j.seeded&&!j.probe)try{await (await caches.open(leadCache)).delete(root+'__lead/'+encodeURIComponent(j.key))}catch{}
  }finally{
   clearTimeout(timer);for(const fn of [...j.readers])fn()
  }
 }
-function enabled33(j){return /^AIza[\w-]{35}$/.test(j.webKey||'')}
-function authorize33(u,headers,j){u.searchParams.set('key',j.webKey)}
-
+let retryAt34=0;
+function enabled33(){return Date.now()>=retryAt34}
 // Serve validated byte ranges directly, preserving the same reader on fallback.
 function route33(j,route){
  if(j.intro)return;
@@ -123,15 +122,17 @@ async function seek33(j,start,end,fallback,signal){
 }
 const cooldown33=new Map();
 async function range33(j,start,end,controller){
- const u=new URL('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(j.id));
- u.searchParams.set('alt','media');
+ const u=new URL('https://gimmy-music-stream.jqnets.workers.dev/audio/'+encodeURIComponent(j.id));
+ u.searchParams.set('rev',j.rev);u.searchParams.set('size',j.size);
  const headers={Range:'bytes='+start+'-'+end};
- authorize33(u,headers,j);
- const r=await fetch(u,{headers,credentials:'omit',cache:'no-store',signal:controller.signal,referrerPolicy:'strict-origin'});
- if(r.status===403||r.status===404||r.status===401||r.status===429)cooldown33.set(j.id,Date.now()+300000);
+ let r;
+ try{r=j.probe==='relay34'?new Response(null,{status:503}):await fetch(u,{headers,credentials:'omit',cache:'no-store',signal:controller.signal,redirect:'error'})}
+ catch(e){if(!controller.signal.aborted)retryAt34=Date.now()+60000;throw e}
+ if(!j.probe&&(r.status===429||r.status>=500))retryAt34=Date.now()+120000;
+ if(r.status===403||r.status===404||r.status===409)cooldown33.set(j.id,Date.now()+300000);
  const range=r.headers.get('Content-Range');
  const date=Date.parse(r.headers.get('Last-Modified'));
- if(r.status!==206||!r.body||range&&range!=='bytes '+start+'-'+end+'/'+j.size||
+ if(r.status!==206||!r.body||range!=='bytes '+start+'-'+end+'/'+j.size||
     Number.isFinite(date)&&Math.floor(date/1000)!==Math.floor(j.rev/1000)||
     Number(r.headers.get('Content-Length')||end-start+1)!==end-start+1||
     /text\/|json|html/i.test(r.headers.get('Content-Type')||'')){
@@ -142,9 +143,9 @@ async function range33(j,start,end,controller){
 async function transfer33(j){
  const outer=j.controller?.signal;
  if(outer?.aborted)return;
- if(!enabled33(j)||(cooldown33.get(j.id)||0)>Date.now()){route33(j,'relay');return receive(j)}
+ if(!j.probe&&!enabled33(j)||(cooldown33.get(j.id)||0)>Date.now()){route33(j,'relay');return receive(j)}
  const ctl=new AbortController(),abort=()=>ctl.abort();
- let timer=setTimeout(abort,4000);
+ let timer=setTimeout(abort,6500);
  outer?.addEventListener('abort',abort,{once:true});
  try{
   const offset=j.fill||0,limit=j.buf.length;
@@ -173,7 +174,6 @@ async function transfer33(j){
 function media(e,u){
  const id=u.searchParams.get('id'),size=Number(u.searchParams.get('size')),rev=Number(u.searchParams.get('rev'));
  if(!/^[a-zA-Z0-9_-]{10,200}$/.test(id||'')||!Number.isSafeInteger(size)||size<=0||size>maxSong||!Number.isSafeInteger(rev)||rev<=0)return new Response(null,{status:400});
- const webKey=e.request.headers.get('X-GM-Drive');
  const range=e.request.headers.get('Range');
  let start=0,end=size-1;
  if(range){
@@ -188,20 +188,23 @@ function media(e,u){
  const options={headers,status:range?206:200};
  if(e.request.method==='HEAD')return new Response(null,options);
  const key=id+'@'+rev+'-'+size;
+ const probe=u.searchParams.get('probe');
+ const test=probe==='worker34'||probe==='relay34';
+ const jobKey=test?key+':'+probe:key;
  if(u.searchParams.get('intro')==='1'){
   if(size<65536)return new Response(null,{status:400});
-  const intro={webKey,id,rev,size,key,intro:true,buf:new Uint8Array(Math.min(leadLimit,size-1)),readers:new Set()};
+  const intro={id,rev,size,key,intro:true,buf:new Uint8Array(Math.min(leadLimit,size-1)),readers:new Set()};
   const task=u.searchParams.get('task'),token=e.clientId+':'+task;
   if(task&&e.clientId){intro.controller=new AbortController();introTasks.set(token,intro.controller)}
   return transfer33(intro).finally(()=>{if(task)introTasks.delete(token)}).then(()=>intro.done?new Response(intro.buf,{headers:{'X-Gimmy-Intro':'1','Cache-Control':'no-store'}}):new Response(null,{status:502}))
  }
  pruneJobs();
- let j=jobs.get(key);
+ let j=jobs.get(jobKey);
  if(!j){
   if([...jobs.values()].filter(x=>!x.done).length>=4)return new Response(null,{status:503});
-  j={webKey,key,id,rev,size,buf:new Uint8Array(size),fill:0,readers:new Set()};
-  jobs.set(key,j);j.task=seed(j).then(()=>transfer33(j))
- }else{jobs.delete(key);jobs.set(key,j)}
+  j={key,jobKey,probe,id,rev,size,buf:new Uint8Array(size),fill:0,readers:new Set()};
+  jobs.set(jobKey,j);j.task=(test?Promise.resolve():seed(j)).then(()=>transfer33(j))
+ }else{jobs.delete(jobKey);jobs.set(jobKey,j);if(j.route)route33(j,j.route)}
  j.last=Date.now();e.waitUntil(j.task);
  const following=()=>{let cursor=start,pump;
  return new Response(new ReadableStream({
@@ -216,7 +219,7 @@ function media(e,u){
   },
   cancel(){j.readers.delete(pump)}
  }),options)};
- if(range&&start>j.fill+262144&&!j.done&&j.route==='drive')return seek33(j,start,end,following,e.request.signal);
+ if(enabled33()&&range&&start>j.fill+262144&&!j.done&&j.route==='drive')return seek33(j,start,end,following,e.request.signal);
  return following()
 }
 
