@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=20, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=21, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -13,7 +13,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 const introTasks=new Map();
 self.addEventListener('message',e=>{
  if(e.data?.cancelIntro&&e.source?.id)introTasks.get(e.source.id+':'+e.data.cancelIntro)?.abort();
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'全新首頁、最近播放、常聽排行、新歌、接續播放、智慧隨機與快播優先順序。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'按住 ≡ 拖曳調整順序，也可以點一下移動。加強已下載歌曲的背景換歌。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
