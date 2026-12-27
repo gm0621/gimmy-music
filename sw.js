@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=52, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=53, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -23,7 +23,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'全新首頁、封面與注音搜尋，支援待播排序、情境播放及省流量模式。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'版本顯示調整為 V1.052，保留原有歌單、收藏與下載。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
