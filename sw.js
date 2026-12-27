@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=14, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=15, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -15,7 +15,7 @@ self.addEventListener('message',e=>{
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
- await self.clients.claim();
+ await caches.delete('gimmy-leads-v1');await self.clients.claim();
 })()));
 
 // Decode the existing Drive relay's JSON envelope as it arrives. Share one
@@ -35,7 +35,7 @@ function unpack(text){
  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
  return out
 }
-const leadCache='gimmy-leads-v1',leadLimit=1572864;
+const leadCache='gimmy-leads-v2',leadLimit=1572864;
 async function seed(j){
  try{
   const store=await caches.open(leadCache),res=await store.match(root+'__lead/'+encodeURIComponent(j.key));
@@ -76,6 +76,8 @@ async function receive(j){
      const left=j.buf.length-received;
      j.buf.set(chunk.subarray(0,left),received);received+=Math.min(left,chunk.length);
      if(received===j.buf.length){j.done=true;abort.abort();return}
+     pending=pending.slice(n);
+     if(stop>=0)throw Error('short');
      continue
     }
     if(received<j.seeded){
