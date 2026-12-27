@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', version=prefix+'v1';
+const prefix='gimmy-music-shell-', version=prefix+'v2';
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
