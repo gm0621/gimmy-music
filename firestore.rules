@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function uid() { return request.auth.uid; }
+    function signed() { return request.auth != null; }
+    match /libraries/{id} {
+      function member() { return signed() && uid() in resource.data.devices; }
+      function recover() {
+        let n = request.resource.data;
+        let old = resource.data;
+        return n.diff(old).affectedKeys().hasOnly(['devices','proof','secret'])
+          && n.devices.diff(old.devices).affectedKeys().hasOnly([uid()])
+          && uid() in n.devices && n.proof == old.secret
+          && n.secret is string && n.secret.size() == 32 && n.secret != old.secret;
+      }
+      allow get: if member();
+      allow create: if signed() && request.resource.data.devices.keys().hasOnly([uid()])
+        && uid() in request.resource.data.devices && request.resource.data.secret is string
+        && request.resource.data.secret.size() == 32;
+      allow update: if signed() && (member() || recover());
+      allow delete: if member() && resource.data.devices.size() == 1;
+    }
+    match /invites/{code} {
+      function fresh() { return request.time < resource.data.created + duration.value(5,'m'); }
+      function owner() { return uid() == resource.data.owner; }
+      function party() { return owner() || uid() == resource.data.guest; }
+      allow create: if signed() && code.matches('[A-F0-9]{12}')
+        && request.resource.data.owner == uid() && request.resource.data.created == request.time
+        && request.resource.data.guest == '' && request.resource.data.accepted == false
+        && uid() in get(/databases/$(database)/documents/libraries/$(request.resource.data.room)).data.devices;
+      allow get: if signed() && party();
+      allow update: if signed() && fresh() && (
+        (resource.data.guest == '' && !owner() && request.resource.data.guest == uid()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest','label']))
+        || (owner() && resource.data.guest != '' && request.resource.data.accepted == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted'])));
+      allow delete: if signed() && party();
+    }
+  }
+}
