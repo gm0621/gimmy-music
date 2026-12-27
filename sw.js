@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=16, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=17, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -10,8 +10,10 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  }
  await self.skipWaiting();
 })()));
+const introTasks=new Map();
 self.addEventListener('message',e=>{
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'在「下載與同步」開啟自動準備快播，新歌和換檔會在前景閒置時自動補齊。'})
+ if(e.data?.cancelIntro&&e.source?.id)introTasks.get(e.source.id+':'+e.data.cancelIntro)?.abort();
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'自動準備快播支援邊聽邊補，切歌、載入和緩衝時優先播放。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
@@ -48,7 +50,7 @@ async function seed(j){
 }
 async function receive(j){
  let received=0;
- const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),120000);
+ const abort=j.controller||new AbortController(),timer=setTimeout(()=>abort.abort(),120000);
  try{
   const u=new URL(relay);u.searchParams.set('api','song');u.searchParams.set('id',j.id);
   const r=await fetch(u,{credentials:'omit',cache:'no-store',signal:abort.signal});
@@ -119,7 +121,9 @@ function media(e,u){
  if(u.searchParams.get('intro')==='1'){
   if(size<65536)return new Response(null,{status:400});
   const intro={id,rev,size,key,intro:true,buf:new Uint8Array(Math.min(leadLimit,size-1)),readers:new Set()};
-  return receive(intro).then(()=>intro.done?new Response(intro.buf,{headers:{'X-Gimmy-Intro':'1','Cache-Control':'no-store'}}):new Response(null,{status:502}))
+  const task=u.searchParams.get('task'),token=e.clientId+':'+task;
+  if(task&&e.clientId){intro.controller=new AbortController();introTasks.set(token,intro.controller)}
+  return receive(intro).finally(()=>{if(task)introTasks.delete(token)}).then(()=>intro.done?new Response(intro.buf,{headers:{'X-Gimmy-Intro':'1','Cache-Control':'no-store'}}):new Response(null,{status:502}))
  }
  pruneJobs();
  let j=jobs.get(key);
