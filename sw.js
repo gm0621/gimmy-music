@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=35, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=38, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -13,7 +13,17 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 const introTasks=new Map();
 self.addEventListener('message',e=>{
  if(e.data?.cancelIntro&&e.source?.id)introTasks.get(e.source.id+':'+e.data.cancelIntro)?.abort();
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'智慧快播自動挑選常聽歌曲，最多 100 MB。手動準備已移至進階設定。'})
+ if(e.data?.cancel38&&e.source?.id){
+  const j=jobs.get(e.data.key);
+  if(j&&!j.done&&j.owners?.get(e.source.id)===e.data.cancel38){
+   j.owners.delete(e.source.id);
+   if(!j.owners.size){
+    jobs.delete(j.jobKey);j.failed=true;j.controller.abort();
+    for(const fn of [...j.readers])fn()
+   }
+  }
+ }
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'新增個人化首頁、斷線續播、起播計時與封面配色。迷你播放器可左右滑動切歌。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
@@ -49,7 +59,7 @@ async function seed(j){
  }catch{}
 }
 async function receive(j){
- let received=0;
+ let received=0;const began38=Date.now();
  const abort=j.controller||new AbortController(),timer=setTimeout(()=>abort.abort(),120000);
  try{
   const u=new URL(relay);u.searchParams.set('api','song');u.searchParams.set('id',j.id);
@@ -82,6 +92,7 @@ async function receive(j){
      if(stop>=0)throw Error('short');
      continue
     }
+    if(!received)sample38(j,Date.now()-began38,true);
     if(received<j.seeded){
      const n=Math.min(chunk.length,j.seeded-received);
      for(let i=0;i<n;i++)if(chunk[i]!==j.buf[received+i])throw Error('changed');
@@ -95,13 +106,19 @@ async function receive(j){
   if(!ended||received!==j.size||!/^"\s*}\s*$/.test(pending))throw Error('incomplete');
   j.done=true;j.last=Date.now();pruneJobs()
  }catch(err){
-  abort.abort();if(!j.intro)jobs.delete(j.jobKey||j.key);j.failed=true;
+  abort.abort();if(j.failed)return;if(!j.intro)jobs.delete(j.jobKey||j.key);j.failed=true;
   if(j.seeded&&!j.probe)try{await (await caches.open(leadCache)).delete(root+'__lead/'+encodeURIComponent(j.key))}catch{}
  }finally{
   clearTimeout(timer);for(const fn of [...j.readers])fn()
  }
 }
-let retryAt34=0;
+let retryAt34=0,slow38=0,relay38=0;
+function sample38(j,ms,relay){
+ if(j.probe||j.intro||j.failed)return;
+ if(relay)relay38=relay38 ? .7*relay38+.3*ms:ms;
+ else slow38=ms>3000&&(!relay38||ms>relay38*1.25)?slow38+1:0;
+ if(slow38>=2&&relay38&&relay38<3000){retryAt34=Date.now()+45000;slow38=0}
+}
 function enabled33(){return Date.now()>=retryAt34}
 // Serve validated byte ranges directly, preserving the same reader on fallback.
 function route33(j,route){
@@ -148,7 +165,7 @@ async function transfer33(j){
  let timer=setTimeout(abort,6500);
  outer?.addEventListener('abort',abort,{once:true});
  try{
-  const offset=j.fill||0,limit=j.buf.length;
+  const began38=Date.now(),offset=j.fill||0,limit=j.buf.length;
   const r=await range33(j,offset,limit-1,ctl);
   route33(j,'drive');const reader=r.body.getReader();
   let pos=offset;
@@ -156,6 +173,7 @@ async function transfer33(j){
    const {value,done}=await reader.read();
    if(done)break;
    clearTimeout(timer);timer=setTimeout(abort,10000);
+   if(pos===offset)sample38(j,Date.now()-began38,false);
    if(pos+value.length>limit)throw Error('size');
    j.buf.set(value,pos);pos+=value.length;
    if(!j.intro){j.fill=pos;for(const fn of [...j.readers])fn()}
@@ -166,6 +184,7 @@ async function transfer33(j){
  }catch{
   ctl.abort();
   if(outer?.aborted)return;
+  if(!j.probe&&!j.intro&&++slow38>=2){retryAt34=Date.now()+60000;slow38=0}
   route33(j,'fallback');if(!j.intro)j.seeded=j.fill;
   return receive(j);
  }finally{clearTimeout(timer);outer?.removeEventListener('abort',abort)}
@@ -202,9 +221,11 @@ function media(e,u){
  let j=jobs.get(jobKey);
  if(!j){
   if([...jobs.values()].filter(x=>!x.done).length>=4)return new Response(null,{status:503});
-  j={key,jobKey,probe,id,rev,size,buf:new Uint8Array(size),fill:0,readers:new Set()};
+  j={key,jobKey,owners:new Map(),controller:new AbortController(),probe,id,rev,size,buf:new Uint8Array(size),fill:0,readers:new Set()};
   jobs.set(jobKey,j);j.task=(test?Promise.resolve():seed(j)).then(()=>transfer33(j))
  }else{jobs.delete(jobKey);jobs.set(jobKey,j);if(j.route)route33(j,j.route)}
+ const owner=e.clientId||'anonymous';
+ if(!j.owners.has(owner)||u.searchParams.has('task38'))j.owners.set(owner,u.searchParams.get('task38'));
  j.last=Date.now();e.waitUntil(j.task);
  const following=()=>{let cursor=start,pump;
  return new Response(new ReadableStream({
