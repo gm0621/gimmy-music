@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=32, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=33, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -13,7 +13,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 const introTasks=new Map();
 self.addEventListener('message',e=>{
  if(e.data?.cancelIntro&&e.source?.id)introTasks.get(e.source.id+':'+e.data.cancelIntro)?.abort();
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'音樂館新增跨裝置同步，免登入配對歌單、收藏、聽歌統計與最近播放。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'支援 Google Drive 分段直連，無法直連時自動使用原播放方式。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
@@ -101,9 +101,79 @@ async function receive(j){
   clearTimeout(timer);for(const fn of [...j.readers])fn()
  }
 }
+function enabled33(j){return /^AIza[\w-]{35}$/.test(j.webKey||'')}
+function authorize33(u,headers,j){u.searchParams.set('key',j.webKey)}
+
+// Serve validated byte ranges directly, preserving the same reader on fallback.
+function route33(j,route){
+ if(j.intro)return;
+ j.route=route;
+ self.clients.matchAll({type:'window'}).then(list=>{
+  for(const client of list)if(client.url?.startsWith(root))client.postMessage({type:'gm-route',key:j.key,route})
+ }).catch(()=>{})
+}
+async function seek33(j,start,end,fallback,signal){
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),3800);
+ signal.addEventListener('abort',()=>ctl.abort(),{once:true});
+ try{
+  const r=await range33(j,start,end,ctl);
+  if(j.fill>start){ctl.abort();return fallback()}
+  return new Response(r.body,{status:206,headers:{'Content-Type':'audio/mpeg','Content-Range':'bytes '+start+'-'+end+'/'+j.size,'Content-Length':String(end-start+1),'Accept-Ranges':'bytes','Cache-Control':'no-store'}})
+ }catch{return fallback()}finally{clearTimeout(timer)}
+}
+const cooldown33=new Map();
+async function range33(j,start,end,controller){
+ const u=new URL('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(j.id));
+ u.searchParams.set('alt','media');
+ const headers={Range:'bytes='+start+'-'+end};
+ authorize33(u,headers,j);
+ const r=await fetch(u,{headers,credentials:'omit',cache:'no-store',signal:controller.signal,referrerPolicy:'strict-origin'});
+ if(r.status===403||r.status===404||r.status===401||r.status===429)cooldown33.set(j.id,Date.now()+300000);
+ const range=r.headers.get('Content-Range');
+ const date=Date.parse(r.headers.get('Last-Modified'));
+ if(r.status!==206||!r.body||range&&range!=='bytes '+start+'-'+end+'/'+j.size||
+    Number.isFinite(date)&&Math.floor(date/1000)!==Math.floor(j.rev/1000)||
+    Number(r.headers.get('Content-Length')||end-start+1)!==end-start+1||
+    /text\/|json|html/i.test(r.headers.get('Content-Type')||'')){
+  controller.abort();throw Error('range');
+ }
+ return r;
+}
+async function transfer33(j){
+ const outer=j.controller?.signal;
+ if(outer?.aborted)return;
+ if(!enabled33(j)||(cooldown33.get(j.id)||0)>Date.now()){route33(j,'relay');return receive(j)}
+ const ctl=new AbortController(),abort=()=>ctl.abort();
+ let timer=setTimeout(abort,4000);
+ outer?.addEventListener('abort',abort,{once:true});
+ try{
+  const offset=j.fill||0,limit=j.buf.length;
+  const r=await range33(j,offset,limit-1,ctl);
+  route33(j,'drive');const reader=r.body.getReader();
+  let pos=offset;
+  for(;;){
+   const {value,done}=await reader.read();
+   if(done)break;
+   clearTimeout(timer);timer=setTimeout(abort,10000);
+   if(pos+value.length>limit)throw Error('size');
+   j.buf.set(value,pos);pos+=value.length;
+   if(!j.intro){j.fill=pos;for(const fn of [...j.readers])fn()}
+  }
+  if(pos!==limit)throw Error('short');
+  j.done=true;j.last=Date.now();
+  if(!j.intro){pruneJobs();for(const fn of [...j.readers])fn()}
+ }catch{
+  ctl.abort();
+  if(outer?.aborted)return;
+  route33(j,'fallback');if(!j.intro)j.seeded=j.fill;
+  return receive(j);
+ }finally{clearTimeout(timer);outer?.removeEventListener('abort',abort)}
+}
+
 function media(e,u){
  const id=u.searchParams.get('id'),size=Number(u.searchParams.get('size')),rev=Number(u.searchParams.get('rev'));
  if(!/^[a-zA-Z0-9_-]{10,200}$/.test(id||'')||!Number.isSafeInteger(size)||size<=0||size>maxSong||!Number.isSafeInteger(rev)||rev<=0)return new Response(null,{status:400});
+ const webKey=e.request.headers.get('X-GM-Drive');
  const range=e.request.headers.get('Range');
  let start=0,end=size-1;
  if(range){
@@ -120,20 +190,20 @@ function media(e,u){
  const key=id+'@'+rev+'-'+size;
  if(u.searchParams.get('intro')==='1'){
   if(size<65536)return new Response(null,{status:400});
-  const intro={id,rev,size,key,intro:true,buf:new Uint8Array(Math.min(leadLimit,size-1)),readers:new Set()};
+  const intro={webKey,id,rev,size,key,intro:true,buf:new Uint8Array(Math.min(leadLimit,size-1)),readers:new Set()};
   const task=u.searchParams.get('task'),token=e.clientId+':'+task;
   if(task&&e.clientId){intro.controller=new AbortController();introTasks.set(token,intro.controller)}
-  return receive(intro).finally(()=>{if(task)introTasks.delete(token)}).then(()=>intro.done?new Response(intro.buf,{headers:{'X-Gimmy-Intro':'1','Cache-Control':'no-store'}}):new Response(null,{status:502}))
+  return transfer33(intro).finally(()=>{if(task)introTasks.delete(token)}).then(()=>intro.done?new Response(intro.buf,{headers:{'X-Gimmy-Intro':'1','Cache-Control':'no-store'}}):new Response(null,{status:502}))
  }
  pruneJobs();
  let j=jobs.get(key);
  if(!j){
   if([...jobs.values()].filter(x=>!x.done).length>=4)return new Response(null,{status:503});
-  j={key,id,rev,size,buf:new Uint8Array(size),fill:0,readers:new Set()};
-  jobs.set(key,j);j.task=Promise.all([seed(j),receive(j)])
+  j={webKey,key,id,rev,size,buf:new Uint8Array(size),fill:0,readers:new Set()};
+  jobs.set(key,j);j.task=seed(j).then(()=>transfer33(j))
  }else{jobs.delete(key);jobs.set(key,j)}
  j.last=Date.now();e.waitUntil(j.task);
- let cursor=start,pump;
+ const following=()=>{let cursor=start,pump;
  return new Response(new ReadableStream({
   start(c){
    pump=()=>{
@@ -145,7 +215,9 @@ function media(e,u){
    j.readers.add(pump);pump()
   },
   cancel(){j.readers.delete(pump)}
- }),options)
+ }),options)};
+ if(range&&start>j.fill+262144&&!j.done&&j.route==='drive')return seek33(j,start,end,following,e.request.signal);
+ return following()
 }
 
 self.addEventListener('fetch',e=>{
