@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=30, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=31, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -13,7 +13,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 const introTasks=new Map();
 self.addEventListener('message',e=>{
  if(e.data?.cancelIntro&&e.source?.id)introTasks.get(e.source.id+':'+e.data.cancelIntro)?.abort();
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'智慧隨機 2.0、預載與離線更新、滑動手勢、播放器配色、自訂封面及底部導覽。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'改善深色與淺色模式的關閉按鈕對比。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
