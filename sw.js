@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=34, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=35, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -13,7 +13,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 const introTasks=new Map();
 self.addEventListener('message',e=>{
  if(e.data?.cancelIntro&&e.source?.id)introTasks.get(e.source.id+':'+e.data.cancelIntro)?.abort();
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'優先使用 Cloudflare Workers 串流，服務忙碌或額度用完時自動切回 Apps Script。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'智慧快播自動挑選常聽歌曲，最多 100 MB。手動準備已移至進階設定。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
