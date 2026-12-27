@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=46, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=52, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -23,7 +23,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'同步歌庫後自動檢查新歌和替換的音檔，有異常時在播放器下方提醒。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'全新首頁、封面與注音搜尋，支援待播排序、情境播放及省流量模式。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
@@ -70,7 +70,7 @@ async function receive(j){
   for(;;){
    const {done,value}=await reader.read();
    if(done)break;
-   pending+=decoder.decode(value,{stream:true});
+   j.net52=(j.net52||0)+value.length;pending+=decoder.decode(value,{stream:true});
    if(!started){
     const m=/"data"\s*:\s*"/.exec(pending);
     if(!m){if(pending.length>4096)throw Error('header');continue}
@@ -175,7 +175,7 @@ async function transfer33(j){
    clearTimeout(timer);timer=setTimeout(abort,10000);
    if(pos===offset)sample38(j,Date.now()-began38,false);
    if(pos+value.length>limit)throw Error('size');
-   j.buf.set(value,pos);pos+=value.length;
+   j.net52=(j.net52||0)+value.length;j.buf.set(value,pos);pos+=value.length;
    if(!j.intro){j.fill=pos;for(const fn of [...j.readers])fn()}
   }
   if(pos!==limit)throw Error('short');
@@ -212,17 +212,17 @@ function media(e,u){
  const jobKey=test?key+':'+probe:key;
  if(u.searchParams.get('intro')==='1'){
   if(size<65536)return new Response(null,{status:400});
-  const intro={id,rev,size,key,intro:true,buf:new Uint8Array(Math.min(leadLimit,size-1)),readers:new Set()};
+  const intro={client52:e.clientId,id,rev,size,key,intro:true,buf:new Uint8Array(Math.min(leadLimit,size-1)),readers:new Set()};
   const task=u.searchParams.get('task'),token=e.clientId+':'+task;
   if(task&&e.clientId){intro.controller=new AbortController();introTasks.set(token,intro.controller)}
-  return transfer33(intro).finally(()=>{if(task)introTasks.delete(token)}).then(()=>intro.done?new Response(intro.buf,{headers:{'X-Gimmy-Intro':'1','Cache-Control':'no-store'}}):new Response(null,{status:502}))
+  return transfer33(intro).finally(()=>{report52(intro);if(task)introTasks.delete(token)}).then(()=>intro.done?new Response(intro.buf,{headers:{'X-Gimmy-Intro':'1','Cache-Control':'no-store'}}):new Response(null,{status:502}))
  }
  pruneJobs();
  let j=jobs.get(jobKey);
  if(!j){
   if([...jobs.values()].filter(x=>!x.done).length>=4)return new Response(null,{status:503});
-  j={key,jobKey,owners:new Map(),controller:new AbortController(),probe,id,rev,size,buf:new Uint8Array(size),fill:0,readers:new Set()};
-  jobs.set(jobKey,j);j.task=(test?Promise.resolve():seed(j)).then(()=>transfer33(j))
+  j={client52:e.clientId,key,jobKey,owners:new Map(),controller:new AbortController(),probe,id,rev,size,buf:new Uint8Array(size),fill:0,readers:new Set()};
+  jobs.set(jobKey,j);j.task=(test?Promise.resolve():seed(j)).then(()=>transfer33(j)).finally(()=>report52(j))
  }else{jobs.delete(jobKey);jobs.set(jobKey,j);if(j.route)route33(j,j.route)}
  const owner=e.clientId||'anonymous';
  if(!j.owners.has(owner)||u.searchParams.has('task38'))j.owners.set(owner,u.searchParams.get('task38'));
@@ -258,3 +258,4 @@ self.addEventListener('fetch',e=>{
    return fetch(e.request);
  })());
 });
+function report52(j){const bytes=j.net52||0;j.net52=0;if(!j.probe&&bytes&&j.client52&&self.clients.get)self.clients.get(j.client52).then(c=>c?.postMessage({type:'bytes52',bytes})).catch(()=>{})}
