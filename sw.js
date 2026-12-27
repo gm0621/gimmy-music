@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=12, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=13, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -11,14 +11,112 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  await self.skipWaiting();
 })()));
 self.addEventListener('message',e=>{
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'自動重試、最近播放快取和單一搜尋結果預載，可在下載設定調整。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'MP3 邊載入邊播放，支援進度拖曳與完整檔案備援。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
  await self.clients.claim();
 })()));
+
+// Decode the existing Drive relay's JSON envelope as it arrives. Share one
+// transfer between the cache reader, the audio element and Safari range probes.
+const relay='https://script.google.com/macros/s/AKfycbydvyyhNs09voWFbyqJl5piJsbRTyiaiyoTjbYo4Tu72KQKwxXMAIwOL8WQcynUppW9/exec', jobs=new Map(), maxSong=16*1024*1024;
+function pruneJobs(){
+ let used=0;
+ for(const [key,j] of [...jobs].reverse()){
+  if(!j.done)continue;
+  used+=j.size;
+  if(used>40*1024*1024||Date.now()-j.last>600000)jobs.delete(key)
+ }
+}
+function unpack(text){
+ if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text);
+ const raw=atob(text),out=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+ return out
+}
+async function receive(j){
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),120000);
+ try{
+  const u=new URL(relay);u.searchParams.set('api','song');u.searchParams.set('id',j.id);
+  const r=await fetch(u,{credentials:'omit',cache:'no-store',signal:abort.signal});
+  if(!r.ok||!r.body)throw Error('relay');
+  const reader=r.body.getReader(),decoder=new TextDecoder();
+  let pending='',started=false,ended=false;
+  for(;;){
+   const {done,value}=await reader.read();
+   if(done)break;
+   pending+=decoder.decode(value,{stream:true});
+   if(!started){
+    const m=/"data"\s*:\s*"/.exec(pending);
+    if(!m){if(pending.length>4096)throw Error('header');continue}
+    const head=JSON.parse(pending.slice(0,m.index)+'"data":""}');
+    if(head.rev!==j.rev)throw Error('revision');
+    pending=pending.slice(m.index+m[0].length);started=true
+   }
+   if(ended)continue;
+   const stop=pending.indexOf('"');
+   const n=stop<0?pending.length-pending.length%4:stop;
+   if(n){
+    const chunk=unpack(pending.slice(0,n));
+    if(j.fill+chunk.length>j.size)throw Error('size');
+    j.buf.set(chunk,j.fill);j.fill+=chunk.length;
+    for(const fn of [...j.readers])fn()
+   }
+   pending=pending.slice(n);
+   if(stop>=0)ended=true
+  }
+  if(!ended||j.fill!==j.size||!/^"\s*}\s*$/.test(pending))throw Error('incomplete');
+  j.done=true;j.last=Date.now();pruneJobs()
+ }catch(err){
+  abort.abort();jobs.delete(j.key);j.failed=true
+ }finally{
+  clearTimeout(timer);for(const fn of [...j.readers])fn()
+ }
+}
+function media(e,u){
+ const id=u.searchParams.get('id'),size=Number(u.searchParams.get('size')),rev=Number(u.searchParams.get('rev'));
+ if(!/^[a-zA-Z0-9_-]{10,200}$/.test(id||'')||!Number.isSafeInteger(size)||size<=0||size>maxSong||!Number.isSafeInteger(rev)||rev<=0)return new Response(null,{status:400});
+ const range=e.request.headers.get('Range');
+ let start=0,end=size-1;
+ if(range){
+  const m=/^bytes=(\d*)-(\d*)$/i.exec(range);
+  if(m&&m[1]){start=Number(m[1]);if(m[2])end=Math.min(end,Number(m[2]))}
+  else if(m&&m[2])start=Math.max(0,size-Number(m[2]));
+  else start=size;
+  if(start>end)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}})
+ }
+ const headers={'Accept-Ranges':'bytes','Content-Type':'audio/mpeg','Content-Length':String(end-start+1),'Cache-Control':'no-store','X-Gimmy-Stream':'1'};
+ if(range)headers['Content-Range']='bytes '+start+'-'+end+'/'+size;
+ const options={headers,status:range?206:200};
+ if(e.request.method==='HEAD')return new Response(null,options);
+ const key=id+'@'+rev+'-'+size;
+ pruneJobs();
+ let j=jobs.get(key);
+ if(!j){
+  if([...jobs.values()].filter(x=>!x.done).length>=4)return new Response(null,{status:503});
+  j={key,id,rev,size,buf:new Uint8Array(size),fill:0,readers:new Set()};
+  jobs.set(key,j);j.task=receive(j)
+ }else{jobs.delete(key);jobs.set(key,j)}
+ j.last=Date.now();e.waitUntil(j.task);
+ let cursor=start,pump;
+ return new Response(new ReadableStream({
+  start(c){
+   pump=()=>{
+    if(j.failed){j.readers.delete(pump);c.error(Error('relay'));return}
+    const limit=Math.min(end+1,j.done?j.fill:Math.min(j.fill,size-1));
+    if(cursor<limit){c.enqueue(j.buf.slice(cursor,limit));cursor=limit}
+    if(cursor>end){j.readers.delete(pump);c.close()}
+   };
+   j.readers.add(pump);pump()
+  },
+  cancel(){j.readers.delete(pump)}
+ }),options)
+}
+
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url), path=u.origin+u.pathname;
+ if(path===root+'__audio.mp3'&&['GET','HEAD'].includes(e.request.method)){e.respondWith(media(e,u));return}
  if(e.request.method!=='GET'||!path.startsWith(root))return;
  const main=path===root||path===files[0];
  if(!main&&!files.includes(path))return;
