@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=23, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=24, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -13,7 +13,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 const introTasks=new Map();
 self.addEventListener('message',e=>{
  if(e.data?.cancelIntro&&e.source?.id)introTasks.get(e.source.id+':'+e.data.cancelIntro)?.abort();
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'還沒下載的歌，點 ＋ 左邊的下載箭頭就能存到本機，不必加入歌單。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'短按歌名播放，長按開啟更多選項。也可按右鍵管理播放清單和下載原檔。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
