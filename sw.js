@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=17, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=18, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -13,7 +13,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 const introTasks=new Map();
 self.addEventListener('message',e=>{
  if(e.data?.cancelIntro&&e.source?.id)introTasks.get(e.source.id+':'+e.data.cancelIntro)?.abort();
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'自動準備快播支援邊聽邊補，切歌、載入和緩衝時優先播放。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'可在「下載與同步」開啟鎖屏或切換 App 時也準備。iOS 暫停時，回前景會接續。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
