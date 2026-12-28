@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=66, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=68, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -23,7 +23,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'歌庫管理中心、新歌提醒、動態歌單、搜尋篩選、音量一致化與三種播放器風格。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'簡易版可在設定中切換淺色、深色或跟隨系統，也能切回完整版。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
