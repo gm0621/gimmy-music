@@ -1,9 +1,9 @@
-const prefix='gimmy-music-shell-', build=75, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=76, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const mascots=['rice','cat','goose','star'];
 const entries=mascots.map(id=>root+id+'.html');
 const iconFiles=['apple-touch-icon.png','gimmy-192.png','gimmy-512.png','gimmy-maskable-512.png'];
-const files=['index.html','artwork.js',...mascots.flatMap(id=>[
+const files=['index.html','artwork.js','youtube.js','youtube.css',...mascots.flatMap(id=>[
  (id==='rice'?'manifest':id)+'.webmanifest',
  ...iconFiles.map(file=>id==='rice'?file:'icons/'+id+'/'+file)
 ])].map(f=>root+f);
@@ -29,7 +29,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'新增四款 App 圖示，預設為小米粒，可在設定中更換。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'簡易版可貼上 YouTube 網址播放、加入歌單及收藏。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
