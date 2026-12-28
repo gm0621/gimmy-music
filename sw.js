@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=69, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=70, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -23,7 +23,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'簡易版新增「收藏」分頁，點歌曲旁的愛心即可收藏或取消收藏。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'新增歌庫封面，歌曲播放前也能看到專輯圖片。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
