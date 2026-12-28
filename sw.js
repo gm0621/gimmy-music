@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=73, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=74, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const files=['index.html','artwork.js','apple-touch-icon.png','gimmy-192.png','gimmy-512.png','gimmy-maskable-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -23,7 +23,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'吉米樂換上戴薄荷綠耳機的橘子貓圖示。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'吉米樂換上晴空藍背景、戴紫色耳機的墨鏡鵝圖示。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
