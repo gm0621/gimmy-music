@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=77, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=78, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const mascots=['rice','cat','goose','star'];
 const entries=mascots.map(id=>root+id+'.html');
@@ -29,7 +29,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'已移除 YouTube 內嵌播放。原有連結保留在完整版的「YouTube 收藏」。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'改善歌單操作、搜尋、封面載入、切歌和斷線續播。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
