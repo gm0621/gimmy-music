@@ -1,9 +1,10 @@
-const prefix='gimmy-music-shell-', build=80, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=81, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const mascots=['rice','cat','goose','star'];
 const entries=mascots.map(id=>root+id+'.html');
 const iconFiles=['apple-touch-icon.png','gimmy-192.png','gimmy-512.png','gimmy-maskable-512.png'];
-const files=['index.html','artwork.js',...mascots.flatMap(id=>[
+importScripts('./levels.js');
+const files=['index.html','artwork.js','levels.js',...mascots.flatMap(id=>[
  (id==='rice'?'manifest':id)+'.webmanifest',
  ...iconFiles.map(file=>id==='rice'?file:'icons/'+id+'/'+file)
 ])].map(f=>root+f);
@@ -29,7 +30,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'改善歌單與收藏的儲存、歌庫同步、封面載入及連線穩定性。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'改善續播、待播、歌單合併與歌庫同步，補上 16 首封面並平衡歌曲音量。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
@@ -196,7 +197,7 @@ async function transfer33(j){
  }finally{clearTimeout(timer);outer?.removeEventListener('abort',abort)}
 }
 
-function media(e,u){
+async function media(e,u){
  const id=u.searchParams.get('id'),size=Number(u.searchParams.get('size')),rev=Number(u.searchParams.get('rev'));
  if(!/^[a-zA-Z0-9_-]{10,200}$/.test(id||'')||!Number.isSafeInteger(size)||size<=0||size>maxSong||!Number.isSafeInteger(rev)||rev<=0)return new Response(null,{status:400});
  const range=e.request.headers.get('Range');
@@ -212,6 +213,10 @@ function media(e,u){
  if(range)headers['Content-Range']='bytes '+start+'-'+end+'/'+size;
  const options={headers,status:range?206:200};
  if(e.request.method==='HEAD')return new Response(null,options);
+ // Only the player's URL requests leveling. The cache reader, download,
+ // seed and shared job always receive the unmodified Drive bytes.
+ const level=gmLevel81.range(size,Number(u.searchParams.get('level81')),start,end);
+ if(level){start=level.from;end=level.to}
  const key=id+'@'+rev+'-'+size;
  const probe=u.searchParams.get('probe');
  const test=probe==='worker34'||probe==='relay34';
@@ -246,8 +251,10 @@ function media(e,u){
   },
   cancel(){j.readers.delete(pump)}
  }),options)};
- if(enabled33()&&range&&start>j.fill+262144&&!j.done&&j.route==='drive')return seek33(j,start,end,following,e.request.signal);
- return following()
+ const response=enabled33()&&range&&start>j.fill+262144&&!j.done&&j.route==='drive'
+  ?await seek33(j,start,end,following,e.request.signal):following();
+ if(level)return new Response(response.body.pipeThrough(level.transform),options);
+ return response
 }
 
 self.addEventListener('fetch',e=>{
