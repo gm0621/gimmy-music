@@ -1,6 +1,6 @@
-const prefix='gimmy-music-shell-', build=70, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=71, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
-const files=['index.html','icon-192.png','icon-512.png','manifest.webmanifest'].map(f=>root+f);
+const files=['index.html','artwork.js','apple-touch-icon.png','gimmy-192.png','gimmy-512.png','gimmy-maskable-512.png','manifest.webmanifest'].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(version);
  await cache.addAll(files.map(url=>new Request(url,{cache:'reload'})));
@@ -23,7 +23,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'新增歌庫封面，歌曲播放前也能看到專輯圖片。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'新歌同步後會自動尋找專輯封面，並換上小米粒耳機圖示。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
