@@ -1,4 +1,45 @@
-<!doctype html><html lang="zh-Hant"><head><meta name="gm-build" content="74"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#165ed4"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=74"><link rel="icon" type="image/png" sizes="192x192" href="./gimmy-192.png?v=74"><meta charset="UTF-8"><link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><title>Gimmy Music 吉米樂</title><style>
+<!doctype html><html lang="zh-Hant"><head><meta name="gm-build" content="75"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#165ed4"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=75"><link rel="icon" type="image/png" sizes="192x192" href="./gimmy-192.png?v=75"><meta charset="UTF-8">
+<script>
+const query=new URLSearchParams(location.search),simulate=query.get('check'),disconnected=query.has('offline');window.gmCheck=simulate==='audio'?1:simulate==='update'?2:0;
+const prefix26='gm.tools.'+(window.gmCheck?'test.':'');
+function read26(k,d){try{return JSON.parse(localStorage.getItem(prefix26+k))??d}catch{return d}}
+// Resolve the icon before the browser reads installation details. A bookmark
+// selects a look for this visit. Only the setting changes the device preference.
+const icons75=new Map([['rice','小米粒'],['cat','橘子貓'],['goose','墨鏡鵝'],['star','布丁星']]);
+const standalone75=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const iconFolder75=id=>id==='rice'?'./':'./icons/'+id+'/';
+const iconPicture75=id=>iconFolder75(id)+'gimmy-192.png?v=75';
+function iconUrl75(id){
+ const url=new URL('./'+id+'.html',location.href);
+ url.search=location.search;
+ url.searchParams.delete('icon');
+ url.hash=location.hash;
+ return url
+}
+function applyIcon75(id,bookmark){
+ const links={
+  'icon':iconPicture75(id),
+  'apple-touch-icon':iconFolder75(id)+'apple-touch-icon.png?v=75',
+  'manifest':'./'+(id==='rice'?'manifest':id)+'.webmanifest'
+ };
+ for(const [rel,href] of Object.entries(links)){
+  const tag=document.querySelector('link[rel="'+rel+'"]');
+  if(tag.getAttribute('href')!==href)tag.setAttribute('href',href)
+ }
+ if(bookmark){
+  const url=iconUrl75(id);
+  if(url.href!==location.href)try{window.history.replaceState(window.history.state,'',url)}catch{}
+ }
+}
+const savedIcon75=read26('icon75',null);
+const linkedIcon75=location.pathname.match(/\/(rice|cat|goose|star)\.html$/)?.[1]||query.get('icon');
+const preferred75=icons75.has(savedIcon75)?savedIcon75:null;
+const entry75=icons75.has(linkedIcon75)?linkedIcon75:null;
+// A fixed installation start_url must not undo later in-app changes.
+let currentIcon75=(standalone75&&preferred75)||entry75||preferred75||'rice';
+applyIcon75(currentIcon75,entry75||preferred75);
+</script>
+<link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><title>Gimmy Music 吉米樂</title><style>
 *{box-sizing:border-box}body{margin:0;color:#142c45;background:#f5f8fb;font:16px system-ui,sans-serif}header,nav,.row,.bar,.tools{display:flex;align-items:center;justify-content:space-between}header{padding:18px 5%;border-bottom:1px solid #dce4ed;background:white}strong{font-size:clamp(16px,3vw,23px)}strong span{color:#1363d1}a,button{color:#165bc3;text-decoration:none;font:inherit;cursor:pointer;padding:10px;border:none;border-radius:14px;background:transparent}button:hover,a:hover,.active{background:#dfecff}main{max-width:1040px;margin:5vh auto;display:grid;grid-template-columns:42% 1fr;gap:8%;padding:0 5%}svg{display:block;width:100%;border-radius:24px;box-shadow:0 14px 30px #092e5a25}h2{font-size:22px;margin:18px 0;overflow-wrap:anywhere}#play{border-radius:50%;background:#165ed4;color:white;width:64px;height:64px;font-size:24px}.tools button{font-size:15px}.tools .skip{font-size:23px;color:#14395b}input,audio{width:100%;accent-color:#165ed4}input{padding:13px 16px;border-radius:14px;border:1px solid #cfdae6;font:inherit}#seek{padding:0}small,p{color:#516b85;font-size:14px;line-height:1.65}nav{margin:15px 0}.row{border-bottom:1px solid #dbe4ed;padding:5px 0}.row button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}.heart{font-size:24px;color:#dc496a}#list{max-height:58vh;overflow:auto}.bar{gap:10px}#msg{min-height:1.6em;margin:8px 0}#volume{max-width:150px;min-width:0;padding:0}#mute{flex:none;background:#e5efff;font-size:15px}#mute[aria-pressed=true]{background:#165ed4;color:white}#level{line-height:1.45}#empty{padding:20px;background:#e5effb;border-radius:16px}button:disabled{opacity:.6} @media(max-width:720px){main{display:block;margin:20px auto;max-width:480px}svg{width:min(100%,29vh);margin:auto}#list{max-height:none}header a{font-size:14px;padding:6px}.tools button{padding:7px}h2{font-size:19px}section{margin-top:18px}}
 .row img{display:block;width:36px;height:36px;border-radius:7px}#art{display:block;width:100%;border-radius:23px;box-shadow:0 12px 25px #12395b26}.row button:first-child{display:flex;gap:10px;align-items:center;min-width:0}.row img{flex:none}.row button{padding:8px}.row .dl{font-size:14px;flex:none}#batch{background:#165ed4;color:white;font-weight:600;font-size:15px}#status{margin:6px 0}#status:empty{display:none}#saveLink{display:block;text-align:center;background:#dceaff}#saveLink:not([href]){display:none}#msg{margin:4px 0}#files{padding:6px}#offline{padding:9px;color:#216250;background:#e7f5ec;border-radius:12px}#offline[hidden]{display:none}#track{font-size:20px;margin:13px 0}#local{margin-bottom:12px;width:100%;background:#eaf1fc}nav{margin:12px 0}article,section{min-width:0}@media(max-width:720px){#art{width:min(100%,27vh);margin:auto}main{margin:15px auto}.bar button{padding:9px;font-size:15px}.bar .heart{font-size:24px}section{margin-top:10px}}@media(max-width:360px){.bar{flex-wrap:wrap}} .cache{background:#e6f1ff;border-radius:16px;padding:12px 15px;margin:4px 0 14px}.cache b{font-size:15px}.cache button#delta{background:#125bc7;color:white;padding:10px 12px}.cache summary,#report{font-size:14px;margin:7px 0;color:#335e8c;cursor:pointer}.cache input{width:auto}.cache #clear{color:#ae2842;background:white}nav{gap:4px;flex-wrap:wrap;justify-content:flex-start}nav button{font-size:14px;padding:9px 7px}.row button{flex:none}.row button:first-child{flex:1}.row .save{font-size:14px;color:#146454;padding:7px}.row .dl{color:#45647d}#batch{background:none;color:#24548c;font-weight:500}.row{min-height:60px}#list{max-height:48vh}.cache details p{margin:7px 0}#shell{font-size:13px;color:#416080} @media(max-width:760px){#list{max-height:none}.row button{padding:6px}.row img{width:30px;height:30px}nav button{font-size:13px;padding:8px 4px}.cache{padding:10px}.cache b{font-size:14px}.row button:first-child{font-size:15px}} #tips{max-width:900px;margin:12px auto;padding:12px 6%;line-height:1.7;background:#edf4ff}header{padding-top:max(14px,env(safe-area-inset-top))}#switch{font-size:14px;padding:6px}#install{font-size:14px;background:#e1edff}#list{padding-bottom:env(safe-area-inset-bottom)}.row button:first-child{overflow-wrap:anywhere}#delta{min-width:96px}#shell{font-size:13px}
 nav{display:grid;grid-template-columns:1fr 1fr 1.25fr;background:#e6edf6;padding:4px;border-radius:15px}
@@ -715,6 +756,20 @@ body.night26 #choices .tiles44 button:not(.blue){color:#edf6ff!important;backgro
 body.night26 #sheet #choices .theme68 button[aria-pressed=true]{background:#91ead5!important;color:#102e35!important}
 #choices .theme68 svg{width:19px;height:19px;margin:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;border-radius:0;box-shadow:none}
 @media(max-width:350px){#sheet #choices .theme68 button{font-size:14px;gap:3px}}
+#choices .iconTitle75{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#sheet #choices button.iconHelp75{min-height:44px;padding:0 2px;color:var(--accent52)!important;font-size:14px;font-weight:600;background:transparent}
+#choices .icons75{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:2px 0 20px}
+#sheet #choices .icons75 button{display:flex;position:relative;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;padding:9px 2px 8px;border-radius:16px;border:2px solid transparent;font-size:14px;line-height:1.25;font-weight:600;color:var(--ink52);background:var(--soft52)}
+#choices .icons75 img,#choices .iconPreview75 img{display:block;width:min(80%,56px);height:auto;aspect-ratio:1;border-radius:24%;box-shadow:0 2px 5px #12263518}
+#sheet #choices .icons75 button[aria-pressed=true]{border-color:var(--accent52);color:var(--accent52)!important;background:color-mix(in srgb,var(--accent52) 10%,transparent)}
+#choices .icons75 [aria-pressed=true]::after{content:"✓";position:absolute;right:-4px;top:-5px;border-radius:50%;width:19px;height:19px;color:var(--surface52);background:var(--accent52);box-shadow:0 0 0 2px var(--surface52);font:bold 14px/19px system-ui}
+#choices .iconPreview75{display:flex;align-items:center;gap:14px;padding:12px 14px;background:var(--soft52);border-radius:16px}
+#choices .iconPreview75 img{width:52px}
+#choices .iconGuide75{line-height:1.55}
+#choices .iconGuide75 p{font-size:15px;color:var(--ink52);margin:14px 0}
+#choices .iconGuide75 small{color:var(--mut52);font-size:13px;margin:8px 0}
+#sheet #choices button.iconCopy75{color:var(--surface52)!important;background:var(--accent52)!important;font-weight:650;text-align:center;border-radius:14px;margin-top:16px}
+@media(max-width:350px){#sheet #choices .icons75 button{font-size:13px}#choices .icons75{gap:4px}}
 body.simple67:not(.night26){color-scheme:light}
 #choices button.mode67{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:16px 14px;border:1.5px solid transparent;border-radius:16px;margin:10px 0}
 #choices button.mode67 span.info{white-space:normal;min-width:0}
@@ -820,7 +875,7 @@ body.simple67 #sheet .pickerResults button[aria-pressed=true]{background:var(--p
  #simpleHead67 h1{font-size:22px}
 }
 
-</style></head><body class="simple67"><div hidden id="pull44" role="status"></div><header><strong><img class="logo71" src="./gimmy-192.png?v=74" width="34" height="34" alt=""><span>Gimmy Music</span> 吉米樂</strong><button id="checkApp" aria-label="檢查更新">V1.073 · 檢查更新</button><button id="install">安裝說明</button>
+</style></head><body class="simple67"><div hidden id="pull44" role="status"></div><header><strong><img class="logo71" src="./gimmy-192.png?v=75" width="34" height="34" alt=""><span>Gimmy Music</span> 吉米樂</strong><button id="checkApp" aria-label="檢查更新">V1.074 · 檢查更新</button><button id="install">安裝說明</button>
 <div id="tabs67" role="navigation" aria-label="音樂分頁" hidden>
  <button data-tab="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/></svg>我的歌單</button>
  <button data-tab="all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="5.8" cy="17.8" rx="3.2" ry="2.7"/><ellipse cx="17.8" cy="15.8" rx="3.2" ry="2.7"/></svg>全部的歌</button>
@@ -859,13 +914,13 @@ body.simple67 #sheet .pickerResults button[aria-pressed=true]{background:var(--p
 <small id="state26" role="status"></small>
 </div></dialog><dialog id="sheet" aria-labelledby="caption"><div class="bar"><h2 id="caption"></h2><button id="done">關閉</button></div><div id="choices"></div></dialog>
 <p id="syncFoot">聆聽紀錄、收藏與歌單只存在這台裝置。</p></section></main><div id="mini" hidden role="region" aria-label="迷你播放器"><button id="miniBack" aria-label="回到完整播放器"><img id="miniPic" alt=""><span class="info"><b id="miniTitle"></b><small id="miniArtist"></small></span></button><button id="miniPrev" aria-label="迷你上一首">❮</button><button id="miniPlay" aria-label="迷你播放">▶</button><button id="miniNext" aria-label="迷你下一首">❯</button><button id="miniQ52" aria-label="待播清單">☷</button><progress id="load58" aria-label="歌曲載入進度" hidden max="1"></progress><i id="miniLine"></i></div><script src="./artwork.js"></script><script>
+if(currentIcon75!=='rice')document.querySelector('header .logo71').src=iconPicture75(currentIcon75);
 let cloud32;
 const local=false;
-const query=new URLSearchParams(location.search),simulate=query.get('check'),disconnected=query.has('offline');window.gmCheck=simulate==='audio'?1:simulate==='update'?2:0;
 const probe34=simulate==='worker34'||simulate==='relay34';
 const endpoint='https://script.google.com/macros/s/AKfycbydvyyhNs09voWFbyqJl5piJsbRTyiaiyoTjbYo4Tu72KQKwxXMAIwOL8WQcynUppW9/exec';async function remote(method,id,signal){if(disconnected||!navigator.onLine)throw Error('offline');const u=new URL(endpoint);u.searchParams.set('api',method);if(id)u.searchParams.set('id',id);const c=new AbortController(),timer=setTimeout(()=>c.abort(),120000);signal?.addEventListener('abort',()=>c.abort(),{once:true});try{let response=await fetch(u,{cache:'no-store',credentials:'omit',signal:c.signal});if(!response.ok)throw Error('request');return await response.json()}finally{clearTimeout(timer)}}
 let promptInstall=null;const install=document.getElementById('install'),shell=document.getElementById('shell');window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstall=e;install.textContent='安裝吉米樂'});install.onclick=async()=>{if(promptInstall){await promptInstall.prompt();promptInstall=null}else document.getElementById('tips').hidden=!document.getElementById('tips').hidden};
-if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)install.hidden=true;
+if(standalone75)install.hidden=true;
 
 
 const $=id=>document.getElementById(id),a=$('audio'),note=s=>$('msg').textContent=s,queue=()=>tracks(view()),playQueue=()=>playingView?tracks(playingView):queue().length?queue():whole();
@@ -2570,9 +2625,8 @@ $('youtube').onclick=()=>visit('youtube');
 $('wishes').onclick=()=>visit('wishes');
 
 // Listening tools share the existing audio element, library and play modes.
-const stage26=$('stage26'),prefix26='gm.tools.'+(window.gmCheck?'test.':'');
+const stage26=$('stage26');
 let waiting26=[],anchor26=null,fromQueue26=false,insideQueue26=false,sleepAt26=0,stopAfter26=false;
-function read26(k,d){try{return JSON.parse(localStorage.getItem(prefix26+k))??d}catch{return d}}
 function write26(k,v){try{localStorage.setItem(prefix26+k,JSON.stringify(v));return true}catch{alert('裝置空間不足，無法儲存。');return false}}
 let simple67=read26('interface67','simple')!=='full';
 function night26(on){document.body.classList.toggle('night26',on);document.querySelector('meta[name="theme-color"]').content=simple67?(on?'#101c2b':'#ffffff'):(on?'#0c1322':'#165ed4')}
@@ -4289,9 +4343,61 @@ function themePicker68(box){
  select(theme52());
  box.append(el('b','主題'),row)
 }
+function iconImage75(id){
+ const img=el('img');img.src=iconPicture75(id);img.alt='';img.width=img.height=56;
+ return img
+}
+function iconPicker75(box){
+ const title=el('div',null,'iconTitle75'),row=el('div',null,'icons75');
+ title.append(el('b','App 圖示'),btn('書籤與主畫面 ›',iconGuide75,'iconHelp75'));
+ row.setAttribute('role','group');row.setAttribute('aria-label','App 圖示');
+ function select(){
+  for(const b of row.children)b.setAttribute('aria-pressed',String(b.value===currentIcon75))
+ }
+ for(const [id,name] of icons75){
+  const b=btn('',()=>{
+   if(!write26('icon75',id))return;
+   if(id!==currentIcon75){
+    // The pending install event may still point at the previous manifest.
+    promptInstall=null;install.textContent='安裝說明';
+    currentIcon75=id;
+    document.querySelector('header .logo71').src=iconPicture75(id)
+   }
+   applyIcon75(id,true);select()
+  });
+  b.value=id;b.setAttribute('aria-label',name);b.append(iconImage75(id),name);
+  row.append(b)
+ }
+ select();box.append(title,row)
+}
+function iconGuide75(){
+ applyIcon75(currentIcon75,true);
+ const box=sheet('書籤與主畫面'),name=icons75.get(currentIcon75);
+ const preview=el('div',null,'iconPreview75'),guide=el('div',null,'iconGuide75');
+ preview.append(iconImage75(currentIcon75),info('吉米樂 · '+name,'目前的圖示'));
+ const url=new URL('./'+currentIcon75+'.html',location.href);
+ if(window.gmCheck)url.searchParams.set('check',simulate);
+ guide.append(preview,
+  el('p',standalone75?'複製連結後，貼到 Safari 或 Chrome 開啟。':'在瀏覽器把這一頁加入書籤，就能保留「'+name+'」的專屬連結。'),
+  el('p','iPhone 用 Safari 點「分享」→「加入主畫面」。Android 用 Chrome 點選單 →「加到主畫面」或「安裝應用程式」。'),
+  el('small','先確認預覽圖示。舊圖示可能不會自動更新，請保留原本的 App 和資料。')
+ );
+ const copy=btn('複製「'+name+'」連結',async()=>{
+  try{await navigator.clipboard.writeText(url.href);copy.textContent='已複製連結'}
+  catch{
+   const field=el('input');field.readOnly=true;field.value=url.href;field.setAttribute('aria-label','圖示專屬連結');
+   copy.replaceWith(field);field.focus();field.select();
+   guide.append(el('small','請長按下方連結，選擇「拷貝」。'))
+  }
+ },'blue iconCopy75');
+ copy.setAttribute('aria-live','polite');
+ box.append(guide,copy,btn('返回設定',showSettings67,'check67'));
+ $('done').focus({preventScroll:true})
+}
 function showSettings67(){
  const box=sheet('設定');
  themePicker68(box);
+ iconPicker75(box);
  box.append(el('b','介面模式'));
  for(const [id,title,desc] of [
   ['simple','簡易版','我的歌單、全部的歌、播放清單、收藏'],

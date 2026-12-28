@@ -1,6 +1,12 @@
-const prefix='gimmy-music-shell-', build=74, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=75, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
-const files=['index.html','artwork.js','apple-touch-icon.png','gimmy-192.png','gimmy-512.png','gimmy-maskable-512.png','manifest.webmanifest'].map(f=>root+f);
+const mascots=['rice','cat','goose','star'];
+const entries=mascots.map(id=>root+id+'.html');
+const iconFiles=['apple-touch-icon.png','gimmy-192.png','gimmy-512.png','gimmy-maskable-512.png'];
+const files=['index.html','artwork.js',...mascots.flatMap(id=>[
+ (id==='rice'?'manifest':id)+'.webmanifest',
+ ...iconFiles.map(file=>id==='rice'?file:'icons/'+id+'/'+file)
+])].map(f=>root+f);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(version);
  await cache.addAll(files.map(url=>new Request(url,{cache:'reload'})));
@@ -23,7 +29,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'吉米樂換上晴空藍背景、戴紫色耳機的墨鏡鵝圖示。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'新增四款 App 圖示，預設為小米粒，可在設定中更換。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
@@ -248,7 +254,7 @@ self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url), path=u.origin+u.pathname;
  if(path===root+'__audio.mp3'&&['GET','HEAD'].includes(e.request.method)){e.respondWith(media(e,u));return}
  if(e.request.method!=='GET'||!path.startsWith(root))return;
- const main=path===root||path===files[0];
+ const main=path===root||path===files[0]||entries.includes(path);
  if(!main&&!files.includes(path))return;
  e.respondWith((async()=>{
    const cache=await caches.open(version);

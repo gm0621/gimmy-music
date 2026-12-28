@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gimmy Music 吉米樂</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=75">
+<link rel="icon" type="image/png" sizes="192x192" href="./gimmy-192.png?v=75">
+</head><body>
+<script>
+// First visit on a static host. Subsequent visits load the player directly via sw.js.
+const player=new URL('./',location.href);
+player.search=location.search;
+player.searchParams.set('icon','rice');
+player.hash=location.hash;
+location.replace(player.href);
+</script>
+<a href="./?icon=rice">開啟吉米樂</a>
+</body></html>
