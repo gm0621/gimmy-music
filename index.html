@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta name="gm-build" content="83"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#165ed4"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=75"><link rel="icon" type="image/png" sizes="192x192" href="./gimmy-192.png?v=75"><meta charset="UTF-8">
+<!doctype html><html lang="zh-Hant"><head><meta name="gm-build" content="84"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#165ed4"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=75"><link rel="icon" type="image/png" sizes="192x192" href="./gimmy-192.png?v=75"><meta charset="UTF-8">
 <script>
 const query=new URLSearchParams(location.search),simulate=query.get('check'),disconnected=query.has('offline');window.gmCheck=simulate==='audio'?1:simulate==='update'?2:0;
 const prefix26='gm.tools.'+(window.gmCheck?'test.':'');
@@ -894,7 +894,7 @@ body.simple67 #sheet .pickerResults button[aria-pressed=true]{background:var(--p
 #sheet #choices .boost82:has(:checked){box-shadow:inset 0 0 0 2px var(--accent52)}
 #sheet #choices .options82{display:flex;align-items:center;justify-content:space-between;color:var(--ink52);background:var(--soft52);padding:14px;border-radius:14px;font-weight:600;margin:14px 0 4px}
 #sheet #choices .options82 span{color:var(--accent52);font-size:15px}
-</style></head><body class="simple67"><div hidden id="pull44" role="status"></div><header><strong><img class="logo71" src="./gimmy-192.png?v=75" width="34" height="34" alt=""><span>Gimmy Music</span> 吉米樂</strong><button id="checkApp" aria-label="檢查更新">V1.082 · 檢查更新</button><button id="install">安裝說明</button>
+</style></head><body class="simple67"><div hidden id="pull44" role="status"></div><header><strong><img class="logo71" src="./gimmy-192.png?v=75" width="34" height="34" alt=""><span>Gimmy Music</span> 吉米樂</strong><button id="checkApp" aria-label="檢查更新">V1.083 · 檢查更新</button><button id="install">安裝說明</button>
 <div id="tabs67" role="navigation" aria-label="音樂分頁" hidden>
  <button data-tab="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/></svg>我的歌單</button>
  <button data-tab="all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="5.8" cy="17.8" rx="3.2" ry="2.7"/><ellipse cx="17.8" cy="15.8" rx="3.2" ry="2.7"/></svg>全部的歌</button>
@@ -1215,8 +1215,39 @@ function stableView(v){
 let counted=false,restoreAt=0,checkpoint=0,initialized=false;
 let reclaim81=false;
 const pendingStarts81=[];
+// Only IDs are retained. Never add a removed song back to the user's list.
+// A gap is the boundary just before the next surviving song.
+let order84=[],neighbors84=null;
+function rememberOrder84(q,id){
+ const at=q.findIndex(t=>t.id===id);
+ if(at<0)return;
+ if(q.length!==order84.length||q.some((t,i)=>order84[i]!==t.id))order84=q.map(t=>t.id);
+ neighbors84=[order84[at-1],id,order84[at+1]]
+}
+function cursor84(q){
+ const id=insideQueue26?anchor26:cur?.id;
+ const at=q.findIndex(t=>t.id===id);
+ if(at<0&&id!=null){
+  const old=order84.indexOf(id);
+  if(old>=0){
+   const byId=new Map(q.map((t,i)=>[t.id,i]));
+   for(let i=old+1;i<order84.length;i++){
+    if(byId.has(order84[i]))return {at:byId.get(order84[i])-1,gap:true}
+   }
+   for(let i=old-1;i>=0;i--){
+    if(byId.has(order84[i]))return {at:byId.get(order84[i]),gap:true}
+   }
+  }
+ }
+ return {at,gap:at<0}
+}
+function forward84(q,at=cursor84(q).at){
+ return insideQueue26&&!random&&q[at+1]?.id===cur?.id?at+1:at
+}
 function resumePoint81(seconds){
- return {id:cur.id,filename:cur.filename,seconds:Math.floor(seconds),view:playingView,random,loop,player81}
+ const nearEnd=Number.isFinite(a.duration)&&a.duration>0&&a.duration-seconds<2;
+ return {id:cur.id,filename:cur.filename,seconds:nearEnd?Math.floor(seconds*1000)/1000:Math.floor(seconds),
+  view:playingView,random,loop,player81,neighbors84,inserted84:insideQueue26}
 }
 // Serialize play-count increments across tabs. Audio never waits for the
 // lock. A seek or pause during the write updates the pending resume point.
@@ -1271,17 +1302,33 @@ function restorePlayer(){
  if(!r)return false;
  const t=replacementFor(r,whole());
  if(!t)return false;
- const v=r.view;
- playingView=v&&tracks(v).includes(t)?v:{type:'all',field:'any',term:''};
- random=!!r.random;loop=[0,1,2].includes(r.loop)?r.loop:0;renderModes();
- choose(t,false);restoreAt=Math.max(0,Number(r.seconds)||0);
+ restoreTrack84(t,r);
  $('resumeHint').textContent='接續上次 · '+time(restoreAt);
  $('resumeHint').hidden=false;progress();return true
+}
+function restoreTrack84(t,r){
+ const v=r.view,savedQueue=readQueue81(),neighbors=Array.isArray(r.neighbors84)?r.neighbors84:null;
+ const inserted=r.inserted84??(savedQueue?.track===t.id&&savedQueue.inside);
+ const anchor=inserted?(neighbors?.[1]||savedQueue?.anchor):t.id;
+ const items=v&&tracks(v);
+ const keep=items?.some(x=>x===t||x.id===anchor||neighbors?.includes(x.id));
+ playingView=keep?v:{type:'all',field:'any',term:''};
+ random=!!r.random;loop=[0,1,2].includes(r.loop)?r.loop:0;renderModes();
+ choose(t,false,false,keep?items:null);
+ // Direct playback from the queue can have no prior playlist or anchor.
+ if(inserted){
+  insideQueue26=true;anchor26=anchor??null;displaySource()
+ }
+ if(keep&&neighbors&&!items.some(x=>x.id===anchor)){
+  neighbors84=neighbors;order84=neighbors.filter(id=>id!=null)
+ }else if(insideQueue26&&anchor26!=null)rememberOrder84(keep?items:playQueue(),anchor26);
+ restoreAt=Number.isFinite(r.seconds)?Math.max(0,r.seconds):0;
 }
 function applyPosition(){
  if(restoreAt>0&&Number.isFinite(a.duration)&&a.duration>0){
   const p=restoreAt;restoreAt=0;
-  if(p<a.duration-1)try{a.currentTime=p}catch{}
+  // Leave enough audio for the native ended event, even inside the last second.
+  if(p<=a.duration)try{a.currentTime=Math.min(p,Math.max(0,a.duration-.2))}catch{restoreAt=p}
  }
 }
 a.addEventListener('loadedmetadata',applyPosition);
@@ -1361,8 +1408,9 @@ function upcoming30(preview=false){
   }
   planned=forecast30.length?{from:cur.id,to:forecast30[0]}:null
  }else{
-  let p=queue.findIndex(t=>t.id===(insideQueue26?anchor26:cur.id));
-  for(let j=0;j<queue.length&&result.length<3;j++){
+  if(!preview)rememberOrder84(queue,insideQueue26?anchor26:cur.id);
+  let p=forward84(queue);
+  for(let j=0;j<queue.length&&result.length<limit;j++){
    if(++p>=queue.length){if(loop!==1)break;p=0}
    const t=queue[p];if(usable(t)&&t.id!==cur.id)result.push(t)
   }
@@ -1371,6 +1419,14 @@ function upcoming30(preview=false){
 }
 let retryWarm78;
 // Preloads and the recent in-memory cache may refer to the same Blob.
+function cachedAudio84(t){
+ const k=key(t);
+ for(const cache of [buffer30,memory]){
+  const hit=cache.get(k);
+  if(hit instanceof Blob&&hit.size===t.size)return hit;
+  if(hit)cache.delete(k)
+ }
+}
 const audioBudget79=48*1024*1024;
 function trimAudio79(){
  // Do not evict the prepared next tracks or touch the persistent offline store.
@@ -1391,6 +1447,7 @@ function warm(){
  if(!cur||a.paused)return;
  const todo=upcoming30().slice(0,preload52());saveQueue52();ahead35=todo.map(t=>t.id);scheduleAuto(3000);const wanted=new Set(todo.map(key));
  for(const k of buffer30.keys())if(!wanted.has(k))buffer30.delete(k);
+ if(document.hidden)trimAudio79();
  if(!todo.length)return;
  (async()=>{
   let used=Array.from(buffer30.values()).reduce((sum,b)=>sum+b.size,0);
@@ -1449,21 +1506,52 @@ function planUpdates30(ms=3000){
  clearTimeout(updateTimer30);
  if(!document.hidden&&$('repair30').checked&&db&&!disconnected)updateTimer30=setTimeout(repair30,ms)
 }
+// Only a confirmed missing/truncated Blob is repairable. Read failures are
+// transient. Keep the download intent until a verified replacement commits.
+const damaged84=new Map();
+function needsRepair84(t){return (has(t)||damaged84.has(t.id))&&needed(t)}
+async function replaceDownload84(t,old,blob){
+ const {file,...info}=t;
+ let committed=false;
+ await tx(['info','data'],s=>{
+  const check=s('info').get(t.id);
+  check.onsuccess=()=>{
+   // Another tab may have removed or updated this download while we waited.
+   if(!check.result||key(check.result)!==key(old)){
+    if(damaged84.get(t.id)===old)damaged84.delete(t.id);
+    return
+   }
+   const write=()=>{
+    if(!wifiOK()||!$('repair30').checked||running||document.hidden||!navigator.onLine||saver52)return;
+    s('data').put(blob,t.id);s('info').put(info,t.id);committed=true
+   };
+   if(!damaged84.has(t.id))return write();
+   const copy=s('data').get(t.id);
+   copy.onsuccess=()=>{
+    if(copy.result instanceof Blob&&copy.result.size===old.size){
+     damaged84.delete(t.id);saved.set(t.id,check.result);return
+    }
+    write()
+   }
+  }
+ },true);
+ if(committed){damaged84.delete(t.id);saved.set(t.id,info)}
+ return committed
+}
 async function repair30(){if(saver52)return;
  if(fetch54||updating30||!$('repair30').checked||!db||!navigator.onLine||!wifiOK()||navigator.connection?.saveData||document.hidden||disconnected)return;
  if(busy||loading.size||running||refreshing||working||preparing||a.seeking||(!a.paused&&a.readyState<3))return planUpdates30(10000);
- const t=catalog.find(x=>has(x)&&needed(x)&&(!targets54().some(t=>t.id===x.id)||fits54(x))&&Date.now()>(attempts30.get(key(x))||0));
- if(!t){if(catalog.some(x=>has(x)&&needed(x)))planUpdates30(60000);return}
- const old=saved.get(t.id);
+ const t=catalog.find(x=>needsRepair84(x)&&(!targets54().some(t=>t.id===x.id)||fits54(x))&&Date.now()>(attempts30.get(key(x))||0));
+ if(!t){if(catalog.some(needsRepair84))planUpdates30(60000);return}
+ const old=saved.get(t.id)||damaged84.get(t.id);
  updating30=true;$('sync30').textContent='更新離線副本 · '+labelFor(t);
  try{
   const blob=await fetchAudio(t,true);
   if(!blob||blob.size!==t.size)throw Error('版本變更');
   await verify30(blob);
-  if(!$('repair30').checked||saved.get(t.id)!==old||running||!catalog.some(x=>key(x)===key(t)))return;
-  const {file,...info}=t;
-  await tx(['info','data'],s=>{s('data').put(blob,t.id);s('info').put(info,t.id)},true);
-  saved.set(t.id,info);if(fastKeys.has(fastPath(t)))listFast();attempts30.delete(key(t));$('sync30').textContent='已更新 · '+labelFor(t);draw()
+  if(!$('repair30').checked||!wifiOK()||(saved.get(t.id)||damaged84.get(t.id))!==old||running||!catalog.some(x=>key(x)===key(t)))return;
+  if(!(await replaceDownload84(t,old,blob))){attempts30.set(key(t),Date.now()+300000);return}
+  if(fastKeys.has(fastPath(t)))listFast();attempts30.delete(key(t));$('sync30').textContent='已更新 · '+labelFor(t);draw()
  }catch(e){
   attempts30.set(key(t),Date.now()+300000);
   const why=e.name==='QuotaExceededError'?'裝置空間不足':/解碼|逾時|音檔長度/.test(e.message)?e.message:readFailure(e);
@@ -1474,7 +1562,7 @@ function onFailure(reason){clearStall58();
  if(!cur||skipping!==null)return;
  const ticket=seq;
  if(timer38){meter52(0,0,1);timer38=null}busy=false;issue30(cur,reason);failedSongs.add(cur.id);
- const q=playQueue(),i=q.indexOf(cur);
+ const q=playQueue(),i=forward84(q);
  let next=null;
  if(random&&i>=0)next=q[shuffled(q,i)];
  else for(let n=1;n<=q.length;n++){
@@ -1492,13 +1580,14 @@ function pickFirst(q){if(!random)return q[0];if(!cur||q.length<2)return randomPi
 function step(d,auto=false){if(!auto&&d>0)skip44();
  resetSkip();
  if(auto&&(stopAfter26||checkSleep26())){sleep26(0);a.pause();a.currentTime=0;note('睡眠定時已停止播放');return}
- if(d>0&&candidate26())return take26(candidate26());
+ const inserted=d>0&&candidate26();
+ if(inserted)return take26(inserted);
  const q=playQueue();
- let i=insideQueue26?q.findIndex(t=>t.id===anchor26):q.indexOf(cur);
- if(insideQueue26&&d>0&&!random&&q[i+1]===cur)i++;
- if(insideQueue26&&d<0&&q[i])return choose(q[i]);
  if(!q.length)return note('清單中沒有歌曲');
- if(i<0)return choose(q[d<0?q.length-1:0]);
+ const {at,gap}=cursor84(q);
+ if(d<0&&(insideQueue26||gap&&!random))return choose(q[at<0?q.length-1:at]);
+ const i=d>0?forward84(q,at):at;
+ if(i<0&&random)return choose(q[d<0?q.length-1:0]);
  if(auto&&loop===2){counted=false;a.currentTime=0;play();return}
  if(auto&&!random&&!loop&&i===q.length-1){a.currentTime=0;counted=false;return}
  if(random&&d<0){
@@ -1509,7 +1598,7 @@ function step(d,auto=false){if(!auto&&d>0)skip44();
  }
  const j=random&&q.length>1?shuffled(q,i):(i+d+q.length)%q.length;
  if(random&&d>0){backStack.push(cur.id);if(backStack.length>200)backStack.shift()}
- choose(q[j])
+ choose(q[j],true,false,q)
 }
 
 const art20=[
@@ -1551,8 +1640,7 @@ function home38(){
  row.replaceChildren(el('b','繼續聆聽'),el('span',splitName(t.name).title),el('small',time(r.seconds||0)+'  ▶'));
  row.onclick=()=>{
   if(t.id===cur?.id&&(url||restoreAt)){toggle();return}
-  playingView=r.view&&tracks(r.view).includes(t)?r.view:{type:'all',term:'',field:'any'};
-  choose(t,false);restoreAt=r.seconds||0;toggle()
+  restoreTrack84(t,r);toggle()
  }
 }
 const designs38=[
@@ -2143,7 +2231,14 @@ function options(t){
  box.append(saveButton(t,true));box.append(btn('＋ 新增播放清單',()=>nameForm(null,t),'blue'),btn('下載原檔',()=>{closeSheet();download([t],false)}))
 }
 function trackButton67(t){return btn('',()=>{if(t===cur&&url&&!a.paused)toggle();else startTrack(t)})}
-function startTrack(t){history52();if(t!==cur&&!a.paused)skip44();playingView=stableView(view());if(t===cur&&url&&a.paused){displaySource();toggle()}else if(t===cur&&restoreAt&&!url)toggle();else choose(t)}
+function startTrack(t){
+ history52();if(t!==cur&&!a.paused)skip44();
+ playingView=stableView(view());
+ if(t!==cur||!(url&&a.paused||restoreAt&&!url))return choose(t);
+ // Selecting the current song from another list explicitly changes its origin.
+ insideQueue26=false;anchor26=null;rememberOrder84(playQueue(),t.id);
+ displaySource();toggle()
+}
 // A row stays valid only until the next draw. Rebuild filtered, ordered or
 // computed views when a change can affect their membership or drag handlers.
 const rendered78=new Map();
@@ -2400,7 +2495,7 @@ a.addEventListener('playing',()=>{
  meter52(0,1,0,performance.now()-timer38.at);timings38.unshift({title:splitName(cur.name).title,source:src,seconds:((performance.now()-timer38.at)/1000).toFixed(2)});
  timings38.splice(20);timer38=null
 });
-function choose(t,start=true,skipped=false){
+function choose(t,start=true,skipped=false,ordered=null){
  tick44();
  const previous=cur;
  preparing81=null;
@@ -2412,13 +2507,17 @@ function choose(t,start=true,skipped=false){
  clearDecoded79();ab44=[];last44=null;blob44=null;
  resume38=null;timer38=null;reclaim81=false;cancel38(t);
  if(start&&t)begin38(t);
- if(!fromQueue26){anchor26=null;insideQueue26=false}
  if(!skipped)resetSkip();
- recordPosition(true);counted=false;restoreAt=0;$('resumeHint').hidden=true;
+ if(!fromQueue26)recordPosition(true);
+ counted=false;restoreAt=0;$('resumeHint').hidden=true;
+ if(!fromQueue26){
+  anchor26=null;insideQueue26=false;order84=[];neighbors84=null;
+  if(t&&playingView)rememberOrder84(ordered||playQueue(),t.id)
+ }
  if(start){givePlaybackPriority();if(random&&t)roundIds.add(t.id)}
  planned=null;seq++;warmId++;busy=false;
  if(t&&forecast30[0]===t.id)forecast30.shift();else if(!fromQueue26)forecast30=[];
- const prepared=start&&t&&(t.file||buffer30.get(key(t))||memory.get(key(t)));
+ const prepared=start&&t&&(t.file||cachedAudio84(t));
  if(prepared){
   activeStream=null;cur=t;buffer30.delete(key(t));
   heard=t.file?null:{k:key(t),blob:prepared,epoch:recentEpoch};
@@ -2455,13 +2554,18 @@ function cancelBackoff81(){
  const pending=retryRequest81;retryRequest81=null;
  if(pending){clearTimeout(pending.timer);pending.release?.()}
 }
-function pauseRetry81(){
- if(!retryRequest81&&!resume38)return false;
+function pausePending84(){
+ if(skipping!==null)resetSkip();
+ if(preparing81){preparing81.autoplay=false;stop44();a.pause();return true}
+ const waiting=retryRequest81||resume38;
+ if(!waiting&&!busy&&!(activeStream&&!activeStream.blob))return false;
+ stop44();
+ if(url&&counted)recordPosition(true);
  cancelBackoff81();resume38=null;
  restoreAt=restoreAt||a.currentTime||0;
  ++seq;busy=false;timer38=null;cancel38(null);clearStall58();
  a.pause();releaseSource();a.removeAttribute('src');a.load();
- note('已取消自動續播');return true
+ note(waiting?'已取消自動續播':'');return true
 }
 async function readForPlayback(track,request){
  try{return await fetchAudio(track,false,'stream')}
@@ -2604,7 +2708,7 @@ async function progressive(t,k,job){
 }
 function toggle(){
  if(preparing81){preparing81.autoplay=!preparing81.autoplay;return}
- if(retryRequest81&&pauseRetry81())return;
+ if((busy||retryRequest81||activeStream&&!activeStream.blob&&(!a.paused||activeStream.full))&&pausePending84())return;
  if(resume38){
   resume38=null;
   if(!navigator.onLine){note('已取消自動續播');return}
@@ -2623,7 +2727,7 @@ function toggle(){
   busy=false;heard={k:key(cur),blob,epoch:recentEpoch};playBlob81(blob)
  };
  if(track.file)return ready(track.file);
- if(buffer30.has(key(track))){const blob=buffer30.get(key(track));buffer30.delete(key(track));return ready(blob)}
+ if(buffer30.has(key(track))){const blob=cachedAudio84(track);buffer30.delete(key(track));if(blob)return ready(blob)}
  const existing=streams.get(key(track));if(existing)startStream(existing);
  readForPlayback(track,n).then(ready).catch(err=>{
   if(n===seq){
@@ -2796,18 +2900,27 @@ async function loadAudio52(t,force,transport){
  const request=seq,cancellable=transport!=='file';
  if(!probe34&&db&&has(t)&&(!needed(t)||(!force&&(disconnected||!navigator.onLine||!wifiOK())))){
   const entry=saved.get(t.id);
-  const blob=await savedBlob78(t).catch(err=>{
-   if(disconnected||!navigator.onLine)throw err;
-   return null
-  });
+  const blob=await savedBlob78(t).catch(()=>null);
   if(cancellable&&!force&&request!==seq)throw new DOMException('Superseded','AbortError');
   if(blob)return blob;
-  if(blob===undefined&&saved.get(t.id)===entry)saved.delete(t.id)
+  if(blob===undefined&&saved.get(t.id)===entry){
+   damaged84.set(t.id,entry);saved.delete(t.id);planUpdates30()
+  }
  }
  if(t.file)return t.file;
- if(disconnected)throw Error('offline');
- const k=key(t);
- if(buffer30.has(k))return buffer30.get(k);if(memory.has(k)){const blob=memory.get(k);memory.delete(k);memory.set(k,blob);return blob}
+ const k=key(t),cached=cachedAudio84(t);
+ if(cached){
+  if(memory.has(k)){memory.delete(k);memory.set(k,cached)}
+  return cached
+ }
+ if(disconnected||!navigator.onLine){
+  if(recentEnabled()){
+   const hit=await tx(['catalog'],s=>s('catalog').get('recent:'+k)).catch(()=>null);
+   if(cancellable&&!force&&request!==seq)throw new DOMException('Superseded','AbortError');
+   if(hit instanceof Blob&&hit.size===t.size)return hit
+  }
+  throw Error('offline')
+ }
  if(loading.has(k)){
   if((force||!cancellable)&&jobs38.has(k))jobs38.get(k).protected=true;
   return loading.get(k)
@@ -2854,7 +2967,7 @@ a.addEventListener('playing',()=>{
   if(!s.blob)note('串流播放中')
  }
  meta();keepRecent();warm();if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'});a.addEventListener('pause',()=>{if(navigator.mediaSession)navigator.mediaSession.playbackState='paused'});
-if(navigator.mediaSession)for(let [key,fn] of Object.entries({play:()=>{if(a.paused)toggle()},pause:()=>{if(preparing81)preparing81.autoplay=false;else if(!pauseRetry81())a.pause()},previoustrack:()=>step(-1),nexttrack:()=>step(1),seekto:e=>{if(Number.isFinite(e.seekTime))a.currentTime=e.seekTime},seekbackward:e=>a.currentTime=Math.max(0,a.currentTime-(e.seekOffset||10)),seekforward:e=>a.currentTime=Math.min(a.duration,a.currentTime+(e.seekOffset||10))}))try{navigator.mediaSession.setActionHandler(key,fn)}catch{}
+if(navigator.mediaSession)for(let [key,fn] of Object.entries({play:()=>{if(preparing81)preparing81.autoplay=true;else if(!busy&&!resume38&&!retryRequest81&&a.paused)toggle()},pause:()=>{if(!pausePending84())a.pause()},previoustrack:()=>step(-1),nexttrack:()=>step(1),seekto:e=>{if(Number.isFinite(e.seekTime))a.currentTime=e.seekTime},seekbackward:e=>a.currentTime=Math.max(0,a.currentTime-(e.seekOffset||10)),seekforward:e=>a.currentTime=Math.min(a.duration,a.currentTime+(e.seekOffset||10))}))try{navigator.mediaSession.setActionHandler(key,fn)}catch{}
 if(local){$('sync').hidden=$('batch').hidden=true;$('offline').hidden=false;$('files').onchange=e=>{songs=Array.from(e.target.files).filter(f=>/\.(mp3|wav|ogg|flac|m4a|aac)$/i.test(f.name)).map(f=>({file:f,name:f.name.replace(/\.[^.]+$/,''),id:f.name+f.size}));try{for(const t of songs)t.liked=localStorage.getItem((window.gmCheck?'gm.test.like.':'gm.like.')+t.id)==='1'}catch{}fav=false;choose(songs[0]||null,false);note('已選取 '+songs.length+' 首歌')};draw()}
 const offlinePage="\u003c!doctype html>\u003chtml lang=\"zh-Hant\">\u003chead>\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\u003cmeta charset=\"UTF-8\">\u003ctitle>Gimmy Music 吉米樂\u003c/title>\u003cstyle>\n*{box-sizing:border-box}body{margin:0;color:#142c45;background:#f5f8fb;font:16px system-ui,sans-serif}header,nav,.row,.bar,.tools{display:flex;align-items:center;justify-content:space-between}header{padding:18px 5%;border-bottom:1px solid #dce4ed;background:white}strong{font-size:clamp(16px,3vw,23px)}strong span{color:#1363d1}a,button{color:#165bc3;text-decoration:none;font:inherit;cursor:pointer;padding:10px;border:none;border-radius:14px;background:transparent}button:hover,a:hover,.active{background:#dfecff}main{max-width:1040px;margin:5vh auto;display:grid;grid-template-columns:42% 1fr;gap:8%;padding:0 5%}svg{display:block;width:100%;border-radius:24px;box-shadow:0 14px 30px #092e5a25}h2{font-size:22px;margin:18px 0;overflow-wrap:anywhere}#play{border-radius:50%;background:#165ed4;color:white;width:64px;height:64px;font-size:24px}.tools button{font-size:15px}.tools .skip{font-size:23px;color:#14395b}input,audio{width:100%;accent-color:#165ed4}input{padding:13px 16px;border-radius:14px;border:1px solid #cfdae6;font:inherit}#seek{padding:0}small,p{color:#516b85;font-size:14px;line-height:1.65}nav{margin:15px 0}.row{border-bottom:1px solid #dbe4ed;padding:5px 0}.row button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}.heart{font-size:24px;color:#dc496a}#list{max-height:58vh;overflow:auto}.bar{gap:10px}#msg{min-height:1.6em;margin:8px 0}#volume{max-width:150px}#empty{padding:20px;background:#e5effb;border-radius:16px}button:disabled{opacity:.6} @media(max-width:720px){main{display:block;margin:20px auto;max-width:480px}svg{width:min(100%,29vh);margin:auto}#list{max-height:none}header a{font-size:14px;padding:6px}.tools button{padding:7px}h2{font-size:19px}section{margin-top:18px}}\n.row img{display:block;width:36px;height:36px;border-radius:7px}#art{display:block;width:100%;border-radius:23px;box-shadow:0 12px 25px #12395b26}.row button:first-child{display:flex;gap:10px;align-items:center;min-width:0}.row img{flex:none}.row button{padding:8px}.row .dl{font-size:14px;flex:none}#batch{background:#165ed4;color:white;font-weight:600;font-size:15px}#status{margin:6px 0}#status:empty{display:none}#saveLink{display:block;text-align:center;background:#dceaff}#saveLink:not([href]){display:none}#msg{margin:4px 0}#files{padding:6px}#offline{padding:9px;color:#216250;background:#e7f5ec;border-radius:12px}#offline[hidden]{display:none}#track{font-size:20px;margin:13px 0}#local{margin-bottom:12px;width:100%;background:#eaf1fc}nav{margin:12px 0}article,section{min-width:0}@media(max-width:720px){#art{width:min(100%,27vh);margin:auto}main{margin:15px auto}.bar button{padding:9px;font-size:15px}.bar .heart{font-size:24px}section{margin-top:10px}}@media(max-width:360px){.bar{flex-wrap:wrap}}\u003c/style>\u003c/head>\u003cbody>\u003cheader>\u003cstrong>\u003cspan>Gimmy Music\u003c/span> 吉米樂\u003c/strong>\u003csmall>離線播放器\u003c/small>\u003c/header>\u003cmain>\u003carticle>\n\u003cimg id=\"art\" alt=\"歌曲封面\">\n\u003cdiv class=\"bar\">\u003ch2 id=\"track\">吉米樂\u003c/h2>\u003cbutton class=\"heart\" id=\"like\" aria-label=\"收藏歌曲\">♡\u003c/button>\u003c/div>\u003cinput id=\"seek\" type=\"range\" value=\"0\" step=\"0.1\" aria-label=\"播放進度\">\u003cdiv class=\"bar\">\u003csmall id=\"now\">0:00\u003c/small>\u003csmall id=\"end\">0:00\u003c/small>\u003c/div>\u003cdiv class=\"tools\">\u003cbutton id=\"random\">隨機\u003c/button>\u003cbutton class=\"skip\" id=\"prev\" aria-label=\"上一首\">❮\u003c/button>\u003cbutton id=\"play\" aria-label=\"播放或暫停\">▶\u003c/button>\u003cbutton class=\"skip\" id=\"next\" aria-label=\"下一首\">❯\u003c/button>\u003cbutton id=\"loop\">順序\u003c/button>\u003c/div>\u003cp id=\"msg\" role=\"status\">\u003c/p>\u003cdiv class=\"bar\">\u003csmall>音量\u003c/small>\u003cinput id=\"volume\" type=\"range\" min=\"0\" max=\"1\" step=\".01\" value=\"1\" aria-label=\"音量\">\u003c/div>\u003caudio id=\"audio\" playsinline>\u003c/audio>\u003c/article>\n\u003csection>\u003cdiv class=\"bar\">\u003ch2>音樂庫\u003c/h2>\u003cbutton id=\"batch\">一鍵下載 ZIP\u003c/button>\u003cbutton id=\"sync\">重新整理\u003c/button>\u003c/div>\u003cdiv id=\"offline\" hidden>離線播放 · 選取解壓縮後的音檔\u003cinput id=\"files\" type=\"file\" accept=\"audio/*,.m4a,.flac,.mp3,.wav,.ogg,.aac\" multiple>\u003c/div>\u003cp id=\"status\" role=\"status\">\u003c/p>\u003ca id=\"saveLink\">\u003c/a>\u003cinput id=\"search\" placeholder=\"搜尋歌名或歌手\" type=\"search\">\u003cnav>\u003cbutton id=\"all\">全部歌曲\u003c/button>\u003cbutton id=\"fav\">我的最愛\u003c/button>\u003c/nav>\u003cdiv id=\"list\">\u003c/div>\u003cp>本機檔案不會上傳。收藏只保留在本瀏覽器。\u003c/p>\u003c/section>\u003c/main>\u003cscript>\nconst local=true;\nconst norm=s=>s.normalize('NFKC').toLowerCase().trim();\nconst songKey=s=>norm(s).replace(/\\s*[_＿]\\s*/g,'_');\nconst credits=new Map(Object.entries({\n \"APT\": [\n  \"APT.\",\n  \"ROSÉ、Bruno Mars\",\n  \"朴彩英 蘿潔 布魯諾火星人\"\n ],\n \"Free_KPopDemonHunters\": [\n  \"Free\",\n  \"EJAE、Andrew Choi\",\n  \"KPop Demon Hunters KPop獵魔女團 K-POP獵魔女團 Rumi Jinu\"\n ],\n \"Golden_ KPopDemonHunters\": [\n  \"Golden\",\n  \"HUNTR/X\",\n  \"KPop Demon Hunters KPop獵魔女團 K-POP獵魔女團\"\n ],\n \"I'm Not Yours_蔡依林 Feat. 安室奈美惠\": [\n  \"I'm Not Yours\",\n  \"蔡依林、安室奈美惠\",\n  \"Jolin Tsai Namie Amuro 安室奈美恵\"\n ],\n \"Soda Pop_KPop Demon Hunters\": [\n  \"Soda Pop\",\n  \"Saja Boys\",\n  \"KPop Demon Hunters KPop獵魔女團 K-POP獵魔女團\"\n ],\n \"Takedown_KPopDemonHunters\": [\n  \"Takedown\",\n  \"TWICE（版本待核）\",\n  \"KPop Demon Hunters KPop獵魔女團 K-POP獵魔女團 HUNTR/X 定延 志效 彩瑛 Jeongyeon Jihyo Chaeyoung\"\n ],\n \"What It Sounds Like_KPop Demon Hunters\": [\n  \"What It Sounds Like（電影片段）\",\n  \"HUNTR/X\",\n  \"KPop Demon Hunters KPop獵魔女團 K-POP獵魔女團\"\n ],\n \"What It Sounds Like_KPopDemonHunters\": [\n  \"What It Sounds Like\",\n  \"HUNTR/X\",\n  \"KPop Demon Hunters KPop獵魔女團 K-POP獵魔女團\"\n ],\n \"Without You沒了妳_高爾宣\": [\n  \"Without You（沒了妳）\",\n  \"高爾宣 OSN\"\n ],\n \"Your Idol_KPopDemonHunters\": [\n  \"Your Idol\",\n  \"Saja Boys\",\n  \"KPop Demon Hunters KPop獵魔女團 K-POP獵魔女團\"\n ],\n \"우기 (YUQI) 'M.O.'\": [\n  \"M.O.\",\n  \"宋雨琦 YUQI\",\n  \"우기 i-dle\"\n ],\n \"一路生花_周深_張韶涵\": [\n  \"一路生花（現場版）\",\n  \"周深、張韶涵\",\n  \"天賜的聲音\"\n ],\n \"中信兄弟開場曲_勝利卡農\": [\n  \"勝利卡農\",\n  \"中信兄弟（開場曲）\",\n  \"中信兄弟開場曲 Brothers Canon\"\n ],\n \"他們說我是沒有用的年輕人\": [\n  \"他們說我是沒有用的年輕人\",\n  \"好樂團\",\n  \"GoodBand\"\n ],\n \"夢幻誅仙\": [\n  \"夢幻誅仙\",\n  \"張碧晨（原唱）\"\n ],\n \"大船_Hebe\": [\n  \"大船\",\n  \"田馥甄 Hebe\"\n ],\n \"天后_陳勢安\": [\n  \"天后（現場版）\",\n  \"陳勢安\",\n  \"時光音樂會\"\n ],\n \"天黑請閉眼_九澤CP\": [\n  \"天黑請閉眼\",\n  \"陳零九、邱鋒澤\",\n  \"九澤CP Nine Chen Feng Ze Werewolves\"\n ],\n \"就一起_2024世界12強棒球錦標賽\": [\n  \"就一起\",\n  \"七月半 SevenFat\",\n  \"2024世界12強棒球錦標賽 中華隊\"\n ],\n \"愛情長跑_PIZZALI_洋蔥\": [\n  \"愛情長跑\",\n  \"PIZZALI、洋蔥\",\n  \"玖壹壹\"\n ],\n \"我曾遇到一速光_葉斯淳\": [\n  \"我曾遇到一束光\",\n  \"葉斯淳\"\n ],\n \"棠棣賦_五月天\": [\n  \"棠棣賦\",\n  \"五月天阿信\",\n  \"兩京十五日\"\n ],\n \"漠河舞廳_枊爽\": [\n  \"漠河舞廳\",\n  \"柳爽\"\n ],\n \"癡情玫瑰花_玖壹壹\": [\n  \"癡情玫瑰花\",\n  \"UNDER LOVER、春風（玖壹壹）\",\n  \"地下情人\"\n ],\n \"直到世界的盡頭_灌籃高手\": [\n  \"直到世界的盡頭\",\n  \"WANDS（原唱）\",\n  \"世界が終るまでは… 灌籃高手 三井壽 SLAM DUNK\"\n ],\n \"美好的事可不可以發生在我身上_蕭敬騰_王琳凱\": [\n  \"美好的事可不可以發生在我身上\",\n  \"蕭敬騰、王琳凱\",\n  \"小鬼\"\n ],\n \"美麗的神話_孫楠_韓紅\": [\n  \"美麗的神話（現場版）\",\n  \"孫楠、韓紅\",\n  \"聲生不息\"\n ],\n \"若月亮沒來\": [\n  \"若月亮沒來（疑似現場版）\",\n  \"楊宗緯、寶石Gem、王宇宙Leto\",\n  \"天賜的聲音 原唱 喬浚丞\"\n ],\n \"說好不哭_周杰倫_阿信\": [\n  \"說好不哭\",\n  \"周杰倫、五月天阿信\"\n ],\n \"跳樓機_利比\": [\n  \"跳樓機\",\n  \"LBI 利比\"\n ],\n \"鄧紫棋兩個自己_G.E.M\": [\n  \"兩個自己\",\n  \"G.E.M. 鄧紫棋\",\n  \"Double Me\"\n ],\n \"電影神話主題曲-無盡的愛(金喜善&成龍)\": [\n  \"無盡的愛\",\n  \"成龍、金喜善\",\n  \"電影神話主題曲 Endless Love Jackie Chan Kim Hee Sun\"\n ],\n \"風箏十年復刻版2022\": [\n  \"風箏（2022 十年復刻版）\",\n  \"風箏小組\",\n  \"高校畢業歌 原班人馬大合唱\"\n ]\n}).map(([song,data])=>[songKey(song),data]));\nconst aliases={'鄧紫棋':'G.E.M. GEM','HUNTR/X':'HUNTRIX EJAE Audrey Nuna Rei Ami','Saja Boys':'Andrew Choi Neckwav Danny Chung Kevin Woo samUIL Lee','高爾宣':'OSN','田馥甄':'Hebe','五月天':'Mayday','阿信':'Ashin 陳信宏','告五人':'Accusefive','八三夭':'831','周杰倫':'Jay Chou','F.I.R.':'飛兒樂團','蕭敬騰':'Jam Hsiao','張惠妹':'阿妹 A-Mei','韋禮安':'WeiBird','華晨宇':'花花 Hua Chenyu','張韶涵':'Angela Chang','陳奕迅':'Eason Chan','動力火車':'Power Station','茄子蛋':'EggPlantEgg','李聖傑':'Sam Lee','孫燕姿':'Stefanie Sun','宇宙人':'Cosmos People','李佳薇':'Jess Lee'};\nfunction splitName(name){\n const full=name.replace(/\\.(mp3|aac|m4a|ogg|wav|flac)$/i,'').trim();\n const hit=credits.get(songKey(full));\n if(hit)return {title:hit[0],artist:hit[1],extra:hit[2]||''};\n const parts=full.split(/\\s*[_＿+＋]\\s*|\\s+[-–—]\\s+/).map(v=>v.trim()).filter(Boolean);\n return {title:parts.shift()||full,artist:parts.join('、')}\n}\nfunction labelFor(t){const d=splitName(t.name);return [d.title,d.artist].filter(Boolean).join(' · ')}\n\nconst $=id=>document.getElementById(id),a=$('audio'),note=s=>$('msg').textContent=s,queue=()=>songs.filter(s=>!fav||s.liked);\nlet songs=[],cur=null,fav=false,random=false,loop=0,url='',seq=0,busy=false,saving=false;\nfunction cover(){\n const c=document.createElement('canvas');c.width=c.height=512;\n const x=c.getContext('2d'),disc=(a,b,s,k)=>{x.beginPath();x.arc(a,b,s,0,Math.PI*2);x.fillStyle=k;x.fill()};\n const g=x.createLinearGradient(0,0,0,345);g.addColorStop(0,'#324dbc');g.addColorStop(1,'#d19bcc');x.fillStyle=g;x.fillRect(0,0,512,512);\n let seed=37;\n for(const [k,color] of ['#965aca','#332e67','#282042','#121129'].entries()){\n  seed=seed*16807%2147483647;const phase=seed/2147483647*7;\n  x.beginPath();x.moveTo(0,512);\n  for(let j=0;j\u003c=512;j+=2)x.lineTo(j,260+k*57+Math.sin(j/99+phase)*38);\n  x.lineTo(512,512);x.closePath();x.fillStyle=color;x.fill();\n }\n disc(256,256,221,'#14132a');for(let j=0;j\u003c70;j++){x.strokeStyle=j%4?'#55547c':'#211a39';x.beginPath();x.arc(256,256,83+1.93*j,0,7);x.stroke()}disc(256,256,78,'#ff784c');disc(256,256,11,'#201638');\n return c.toDataURL('image/jpeg',.92)\n}\nconst coverArt=cover();$('art').src=coverArt;$('art').alt='靛藍唱片';\nfunction meta(){try{if(cur&&navigator.mediaSession)navigator.mediaSession.metadata=new MediaMetadata({title:splitName(cur.name).title,artist:splitName(cur.name).artist||'Gimmy Music 吉米樂',artwork:[{src:coverArt,sizes:'512x512',type:'image/jpeg'}]})}catch{}}\nfunction draw(){ $('track').textContent=cur?labelFor(cur):'吉米樂';$('like').textContent=cur&&cur.liked?'♥':'♡';$('all').className=fav?'':'active';$('fav').className=fav?'active':'';$('all').textContent='全部歌曲 '+songs.length;$('fav').textContent='我的最愛 '+songs.filter(s=>s.liked).length;const list=$('list');list.replaceChildren();for(const t of queue().filter(s=>s.name.toLowerCase().includes($('search').value.trim().toLowerCase()))){let row=document.createElement('div'),b=document.createElement('button'),h=document.createElement('button');row.className='row'+(t===cur?' active':'');b.textContent=labelFor(t);let img=new Image();img.alt='';img.src=coverArt;b.prepend(img);b.onclick=()=>t===cur?toggle():choose(t);h.textContent=t.liked?'♥':'♡';h.className='heart';h.setAttribute('aria-label','收藏 '+t.name);h.onclick=()=>like(t);row.append(b);if(!local){let dl=document.createElement('button');dl.className='dl';dl.textContent='下載';dl.title='下載 '+labelFor(t);dl.onclick=()=>download([t],false);row.append(dl)}row.append(h);list.append(row)}if(!list.childElementCount)list.innerHTML='\u003cp id=\"empty\">'+(!songs.length?(local?'請選取本機歌曲':'目前沒有上架的歌曲，請稍後重新整理。'):fav&&!queue().length?'按下歌曲旁的愛心來收藏。':'找不到符合的歌曲。')+'\u003c/p>'}\nfunction like(t){if(!t)return;t.liked=!t.liked;draw();try{localStorage.setItem((window.gmCheck?'gm.test.like.':'gm.like.')+t.id,t.liked?'1':'0');note(t.liked?'已加入我的最愛':'已取消收藏')}catch{note('收藏僅限本次瀏覽')}}\nfunction sync(){if(saving)return;$('sync').disabled=true;note('正在讀取 Google Drive…');google.script.run.withFailureHandler(()=>{$('sync').disabled=false;note('無法讀取音樂庫，請稍後再試。')}).withSuccessHandler(data=>{songs=data;try{for(const s of songs)s.liked=localStorage.getItem('gm.like.'+s.id)==='1'}catch{}$('sync').disabled=false;let t=songs.find(s=>cur&&s.id===cur.id);if(t)cur=t;else choose(songs[0]||null,false);draw();note('已同步 '+songs.length+' 首歌')}).library()}\nfunction choose(t,start=true){seq++;busy=false;a.pause();a.removeAttribute('src');a.load();if(url)URL.revokeObjectURL(url);url='';cur=t;meta();draw();progress();if(start&&t)toggle()}\nfunction play(){a.play().catch(e=>{if(e.name==='NotAllowedError')note('已載入，請再按播放');else if(e.name!=='AbortError')note('此裝置無法播放這個格式')})}\nfunction toggle(){if(!cur)return note('請先選取歌曲');if(busy)return;if(url)return a.paused?play():a.pause();let n=++seq;busy=true;note('歌曲載入中…');const ready=blob=>{if(n!==seq)return;busy=false;url=URL.createObjectURL(blob);a.src=url;play()};if(cur.file)return ready(cur.file);if(memory.has(cur.id))return ready(memory.get(cur.id));fetchAudio(cur).then(ready).catch(()=>{if(n===seq){busy=false;note('讀取失敗，請稍後重試')}})}\nfunction step(d,auto=false){let q=queue(),i=q.indexOf(cur);if(!q.length)return note('清單中沒有歌曲');if(auto&&loop===2){a.currentTime=0;play();return}if(auto&&!random&&!loop&&i===q.length-1){a.currentTime=0;return}let j=random&&q.length>1?(i+1+Math.floor(Math.random()*(q.length-1)))%q.length:(i+d+q.length)%q.length;choose(q[j])}\nconst time=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');function progress(){let d=Number.isFinite(a.duration)?a.duration:0;$('seek').disabled=!d;$('seek').max=d;$('seek').value=a.currentTime;$('now').textContent=time(a.currentTime);$('end').textContent=time(d)}\na.onloadedmetadata=a.ontimeupdate=progress;a.onplay=()=>{$('play').textContent='Ⅱ';note('')};a.onpause=()=>$('play').textContent='▶';a.onended=()=>step(1,true);a.onerror=()=>{if(url)note('無法解碼，請改用 MP3')};$('seek').oninput=e=>a.currentTime=+e.target.value;$('volume').oninput=e=>a.volume=+e.target.value;$('play').onclick=toggle;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('random').onclick=()=>{random=!random;$('random').classList.toggle('active',random)};$('loop').onclick=()=>{loop=(loop+1)%3;$('loop').textContent=['順序','循環','單曲'][loop]};$('like').onclick=()=>like(cur);$('sync').onclick=sync;$('search').oninput=draw;for(const id of ['all','fav'])$(id).onclick=()=>{fav=id==='fav';$('search').value='';draw()};progress();meta()\nconst memory=new Map(),loading=new Map();\nfunction fetchAudio(t){if(t.file)return Promise.resolve(t.file);if(memory.has(t.id))return Promise.resolve(memory.get(t.id));if(loading.has(t.id))return loading.get(t.id);let promise=new Promise((resolve,reject)=>{google.script.run.withFailureHandler(reject).withSuccessHandler(r=>{try{let bytes=atob(r.data),u=new Uint8Array(bytes.length);for(let i=0;i\u003cbytes.length;i++)u[i]=bytes.charCodeAt(i);if(u.length!==t.size)throw Error('請重新整理');let blob=new Blob([u],{type:r.type});if(memory.size>=3)memory.delete(memory.keys().next().value);memory.set(t.id,blob);resolve(blob)}catch(e){reject(e)}}).song(t.id)}).finally(()=>loading.delete(t.id));loading.set(t.id,promise);return promise}\nfunction warm(){if(local||random||loop===2||!cur||navigator.connection?.saveData||navigator.onLine===false)return;let q=queue(),t=q[q.indexOf(cur)+1]||(loop===1&&q[0]);if(t&&t!==cur)fetchAudio(t).catch(()=>{})}\na.addEventListener('playing',()=>{meta();warm();if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'});a.addEventListener('pause',()=>{if(navigator.mediaSession)navigator.mediaSession.playbackState='paused'});\nif(navigator.mediaSession)for(let [key,fn] of Object.entries({play:()=>{if(a.paused)toggle()},pause:()=>a.pause(),previoustrack:()=>step(-1),nexttrack:()=>step(1),seekto:e=>{if(Number.isFinite(e.seekTime))a.currentTime=e.seekTime},seekbackward:e=>a.currentTime=Math.max(0,a.currentTime-(e.seekOffset||10)),seekforward:e=>a.currentTime=Math.min(a.duration,a.currentTime+(e.seekOffset||10))}))try{navigator.mediaSession.setActionHandler(key,fn)}catch{}\nif(local){$('sync').hidden=$('batch').hidden=true;$('offline').hidden=false;$('files').onchange=e=>{songs=Array.from(e.target.files).filter(f=>/\\.(mp3|wav|ogg|flac|m4a|aac)$/i.test(f.name)).map(f=>({file:f,name:f.name.replace(/^\\d{3,5} - /,'').replace(/\\.[^.]+$/,''),id:f.name+f.size}));try{for(const t of songs)t.liked=localStorage.getItem((window.gmCheck?'gm.test.like.':'gm.like.')+t.id)==='1'}catch{}fav=false;choose(songs[0]||null,false);note('已選取 '+songs.length+' 首歌')};draw()}\n\n\u003c/script>\u003c/body>\u003c/html>";
 function archive(){const chunks=[],directory=[],table=new Uint32Array(256);let offset=0,ds=0;for(let i=0;i<256;i++){let v=i;for(let j=0;j<8;j++)v=(v&1)?(0xedb88320^(v>>>1)):v>>>1;table[i]=v}
@@ -2913,9 +3026,9 @@ function saveButton(t,inMenu=false){let b=document.createElement('button');b.cla
   }
  }else b.textContent=action;
  b.onclick=()=>{if($('sheet').open)closeSheet();if(has(t)&&(mode==='kept'||!needed(t)))removeLocal(t);else storeSongs([t])};return b}
-async function removeLocal(t){if(running||!confirm(t?'移除本機的「'+t.name+'」？雲端不受影響。':'清除全部本機離線歌曲？雲端不受影響。'))return;try{await tx(['info','data'],s=>{for(let k of ['info','data'])t?s(k).delete(t.id):s(k).clear()},true);if(t){saved.delete(t.id);if(targets54().some(x=>x.id===t.id))offline54.skip=[...new Set([...offline54.skip,t.id])]}else{saved.clear();offline54.on=[];offline54.skip=[]}write26('offline54',offline54);buffer30.clear();warmId++;memory.clear();rebuild();msg('已移除本機副本')}catch{msg('移除失敗，請重試')}}
+async function removeLocal(t){if(running||!confirm(t?'移除本機的「'+t.name+'」？雲端不受影響。':'清除全部本機離線歌曲？雲端不受影響。'))return;try{await tx(['info','data'],s=>{for(let k of ['info','data'])t?s(k).delete(t.id):s(k).clear()},true);if(t){damaged84.delete(t.id);saved.delete(t.id);if(targets54().some(x=>x.id===t.id))offline54.skip=[...new Set([...offline54.skip,t.id])]}else{damaged84.clear();saved.clear();offline54.on=[];offline54.skip=[]}write26('offline54',offline54);buffer30.clear();warmId++;memory.clear();rebuild();msg('已移除本機副本')}catch{msg('移除失敗，請重試')}}
 function wifiOK(){return !$('wifi').checked||navigator.connection?.type==='wifi'}
-async function storeSongs(list){if(running||!db)return;if(!wifiOK())return msg('僅限 Wi-Fi，目前暫停下載');running=true;cancelled=false;let count=0,fail=0;try{for(let t of list){if(cancelled||!wifiOK()||(!navigator.onLine&&!t.file))break;if(!needed(t))continue;currentSave=t.id;msg('下載中 '+(count+fail+1)+' / '+list.length+' · '+t.name);draw();try{let blob=await fetchAudio(t,true);if(cancelled||!wifiOK())break;if(blob.size!==t.size)throw Error('size');if(has(t))await verify30(blob);if(cancelled)break;let {file,...info}=t;await tx(['info','data'],s=>{s('data').put(blob,t.id);s('info').put(info,t.id)},true);saved.set(t.id,info);if(fastKeys.has(fastPath(t)))listFast();count++}catch(e){fail++;if(e?.name==='QuotaExceededError'){msg('裝置空間不足，已保留成功下載的歌曲。');return}}}msg((cancelled||!wifiOK()||!navigator.onLine?'已暫停 · ':'')+'本次保存 '+count+' 首'+(fail?'，失敗 '+fail+' 首，請重新同步':''))}finally{currentSave='';running=false;draw()}}
+async function storeSongs(list){if(running||!db)return;if(!wifiOK())return msg('僅限 Wi-Fi，目前暫停下載');running=true;cancelled=false;let count=0,fail=0;try{for(let t of list){if(cancelled||!wifiOK()||(!navigator.onLine&&!t.file))break;if(!needed(t))continue;currentSave=t.id;msg('下載中 '+(count+fail+1)+' / '+list.length+' · '+t.name);draw();try{let blob=await fetchAudio(t,true);if(cancelled||!wifiOK())break;if(blob.size!==t.size)throw Error('size');if(has(t)||damaged84.has(t.id))await verify30(blob);if(cancelled||!wifiOK())break;let {file,...info}=t;await tx(['info','data'],s=>{s('data').put(blob,t.id);s('info').put(info,t.id)},true);damaged84.delete(t.id);saved.set(t.id,info);if(fastKeys.has(fastPath(t)))listFast();count++}catch(e){fail++;if(e?.name==='QuotaExceededError'){msg('裝置空間不足，已保留成功下載的歌曲。');return}}}msg((cancelled||!wifiOK()||!navigator.onLine?'已暫停 · ':'')+'本次保存 '+count+' 首'+(fail?'，失敗 '+fail+' 首，請重新同步':''))}finally{currentSave='';running=false;draw()}}
 let syncJob=null;
 function sync(recovery=false){
  if(syncJob)return syncJob;
@@ -3492,8 +3605,12 @@ async function add26(t,first){
  return ok
 }
 function take26(t){
+ recordPosition(true);
  if(!insideQueue26)anchor26=cur?.id;
- else{const list=playQueue();if(list[list.findIndex(t=>t.id===anchor26)+1]===cur)anchor26=cur?.id}
+ else{
+  const list=playQueue(),{at}=cursor84(list);
+  if(!random&&list[at+1]?.id===cur?.id){anchor26=cur.id;rememberOrder84(list,anchor26)}
+ }
  waiting26=waiting26.filter(id=>id!==t.id);insideQueue26=true;fromQueue26=true;
  try{choose(t)}finally{
   fromQueue26=false;
@@ -3509,7 +3626,8 @@ function sleep26(n){if(fadeSleep52&&fx44)fx44.level.gain.value=1;fadeSleep52=fal
 }
 function checkSleep26(){
  const due=!!sleepAt26&&Date.now()>=sleepAt26;
- if(due){sleepAt26=0;resume38=null;resetSkip();if(busy)choose(cur,false);a.pause();sleepGain52();fadeSleep52=false;note('睡眠定時已暫停播放')}
+ if(due){sleepAt26=0;if(!pausePending84())a.pause();sleepGain52();fadeSleep52=false;note('睡眠定時已暫停播放')}
+ if(document.hidden)return due;
  const label=stopAfter26?'曲末停止':sleepAt26?Math.max(1,Math.ceil((sleepAt26-Date.now())/60000))+' 分後停':'睡眠';
  for(const id of ['sleep26','nap26'])if($(id).textContent!==label)$(id).textContent=label;
  return due
@@ -3521,7 +3639,7 @@ function nap26(){
 }
 $('sleep26').onclick=$('nap26').onclick=nap26;
 document.addEventListener('visibilitychange',checkSleep26);
-a.addEventListener('timeupdate',()=>{checkSleep26();clock26()});
+a.addEventListener('timeupdate',()=>{if(sleepAt26)checkSleep26();clock26()});
 function upload26(accept,fn){
  const input=document.createElement('input');input.type='file';input.accept=accept;
  input.onchange=async()=>{const f=input.files[0];if(!f)return;try{if(f.size>12000000)throw Error('請選擇 12 MB 以內的檔案');await fn(await f.text())}catch(e){alert('無法匯入，請確認檔案格式。'+e.message)}};input.click()
@@ -3878,12 +3996,17 @@ function resetBoost83(){
  const s=fx44?.boost;
  if(!s?.connected)return;
  const now=fx44.ctx.currentTime;
- s.last=-1;s.target=1;
+ // Don't jump back to full gain while the analyser still holds the old audio.
+ s.last=now-.08;
  const gain=s.headroom.gain;
- gain.cancelScheduledValues(now);gain.setTargetAtTime(1,now,.05)
+ const from=gain.value;
+ gain.cancelScheduledValues(now);gain.setValueAtTime(from,now);
+ s.target=Math.max(.55,Math.min(s.target,from,.85));
+ gain.setTargetAtTime(s.target,now,.025)
 }
 a.addEventListener('loadedmetadata',resetBoost83);
 a.addEventListener('seeked',resetBoost83);
+a.addEventListener('ratechange',resetBoost83);
 a.addEventListener('timeupdate',boostLevel83);
 function setBoostMix82(fx,on){
  const {ctx,comp,dry}=fx;
@@ -3952,7 +4075,7 @@ function playbackControls82(box){
    tick44();
    a.defaultPlaybackRate=a.playbackRate=rate;
    speed44=rate83=rate;
-   if(tail44)tail44.playbackRate.value=rate;
+   if(tail44)retimeFade84(rate);
    write26('speed44',rate);refreshPlayback82()
   });
   b.value=String(rate);row.append(b)
@@ -3989,6 +4112,18 @@ function sound44(){
 }
 let decoding44=null,pcm44=null,transition44=false;
 function clearDecoded79(){decoding44=null;pcm44=null}
+// Both fades must finish at the same audio-clock instant as the outgoing tail.
+function retimeFade84(rate){
+ const src=tail44,{ctx,level}=fx44,now=ctx.currentTime;
+ const left=Math.max(0,src.fadeEnd84-now)*(src.fadeRate84??src.playbackRate.value)/rate;
+ src.fadeRate84=rate;src.playbackRate.setValueAtTime(rate,now);
+ src.fadeEnd84=now+left;
+ for(const [param,target] of [[src.fadeGain84,0],[level.gain,1]]){
+  const from=param.value;
+  param.cancelScheduledValues(now);param.setValueAtTime(from,now);
+  param.linearRampToValueAtTime(target,now+left)
+ }
+}
 async function fadeTick44(){
  if(!fade44||!fx44||!cur||a.paused||!url||ab44.length===2||stopAfter26||sleepAt26||loop===2||document.hidden||a.seeking||a.muted||tail44||fx44.ctx.state!=='running')return;
  const left=secondsLeft83(),k=key(cur);
@@ -4010,6 +4145,7 @@ async function fadeTick44(){
  const {ctx,level,filters}=fx44,src=ctx.createBufferSource(),g=ctx.createGain();
  src.buffer=pcm44;src.playbackRate.value=speed44;src.connect(g);g.connect(filters[0]);
  const now=ctx.currentTime;g.gain.setValueAtTime(a.volume*2**((window.gmLevel81?.steps(cur,mode61)||0)/4),now);g.gain.linearRampToValueAtTime(0,now+left);
+ src.fadeGain84=g.gain;src.fadeEnd84=now+left;
  src.start(now,a.currentTime);tail44=src;src.onended=()=>{if(tail44===src)tail44=null;src.disconnect();g.disconnect()};
  level.gain.setValueAtTime(0,now);level.gain.linearRampToValueAtTime(1,now+left);
  complete55();transition44=true;try{step(1,true)}finally{transition44=false}
@@ -4453,7 +4589,7 @@ function finish44(){
 a.addEventListener('playing',()=>ended44=false);
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&a.ended&&!ended44)finish44();
- if(document.hidden&&!a.paused&&cur&&!busy)warm()
+ else if(!a.paused&&cur&&!busy)warm()
 });
 
 const bpm52="ㄧㄉㄎㄑㄕㄒㄏㄨㄓㄙㄕㄒㄐㄅㄩㄇㄍㄔㄔㄓㄑㄆㄕㄕㄑㄅㄧㄘㄉㄙㄔㄉㄑㄌㄉㄧㄌㄧㄅㄙㄍㄐㄍㄧㄑㄓㄐㄐㄈㄍㄔㄔㄌㄓㄓㄅㄨㄉㄨㄓㄐㄌㄐㄆㄈㄧㄧㄋㄨㄐㄐㄊㄇㄧㄧㄓㄨㄓㄏㄈㄌㄧㄆㄆㄑㄏㄍㄔㄔㄧㄧㄧㄇㄐㄑㄧㄒㄒㄍㄐㄒㄏㄕㄉㄕㄐㄋㄐㄐㄕㄇㄏㄇㄌㄗㄖㄒㄧㄈㄕㄋㄍㄙㄩㄘㄓㄑㄓㄍㄍㄌㄌㄧㄐㄌㄇㄩㄓㄕㄕㄦㄔㄩㄎㄩㄩㄏㄑㄨㄐㄙㄙㄍㄍㄧㄒㄧㄑㄧㄐㄊㄨㄎㄉㄐㄏㄧㄔㄏㄇㄧㄒㄐㄊㄌㄒㄐㄧㄑㄅㄧㄒㄉㄌㄉㄨㄖㄖㄐㄐㄨㄧㄕㄖㄌㄉㄗㄐㄆㄔㄅㄓㄐㄐㄅㄖㄘㄈㄙㄌㄅㄘㄗㄕㄊㄓㄈㄒㄒㄊㄏㄊㄖㄑㄍㄍㄅㄉㄌㄧㄔㄔㄙㄔㄧㄇㄇㄖㄈㄔㄧㄑㄓㄆㄨㄨㄐㄐㄧㄈㄘㄖㄨㄈㄉㄈㄓㄑㄆㄩㄉㄉㄨㄧㄒㄎㄧㄐㄞㄨㄐㄈㄈㄒㄐㄆㄉㄈㄊㄓㄧㄏㄏㄩㄘㄩㄙㄨㄔㄔㄧㄑㄕㄔㄌㄘㄒㄒㄨㄓㄗㄒㄋㄅㄍㄋㄋㄒㄅㄒㄌㄓㄕㄑㄘㄅㄙㄐㄆㄧㄙㄧㄓㄉㄏㄇㄉㄓㄅㄑㄅㄓㄘㄨㄉㄓㄗㄧㄧㄊㄓㄏㄅㄊㄕㄩㄧㄈㄗㄍㄋㄊㄋㄒㄑㄩㄨㄑㄕㄎㄅㄆㄏㄏㄌㄒㄍㄧㄅㄈㄇㄐㄋㄅㄐㄏㄏㄍㄑㄊㄐㄘㄧㄕㄒㄕㄊㄎㄓㄍㄌㄧㄔㄎㄍㄌㄧㄕㄇㄓㄒㄧㄢㄌㄇㄦㄌㄉㄔㄔㄒㄍㄓㄧㄖㄘㄒㄙㄉㄌㄊㄐㄓㄘㄑㄎㄔㄋㄋㄐㄨㄏㄐㄔㄓㄗㄔㄑㄌㄐㄕㄊㄕㄊㄅㄋㄒㄅㄊㄩㄒㄘㄜㄑㄒㄍㄎㄨㄐㄧㄈㄌㄗㄑㄌㄩㄏㄐㄑㄙㄆㄙㄈㄒㄌㄈㄆㄅㄩㄑㄒㄒㄒㄩㄉㄔㄔㄓㄧㄌㄌㄌㄙㄐㄒㄈㄏㄐㄒㄆㄐㄅㄔㄈㄈㄧㄢㄅㄩㄒㄅㄏㄔㄓㄅㄐㄧㄘㄌㄨㄌㄘㄗㄍㄍㄅㄊㄕㄕㄇㄉㄊㄐㄔㄒㄆㄊㄏㄧㄑㄊㄍㄐㄐㄙㄔㄐㄈㄓㄎㄐㄗㄐㄑㄋㄌㄓㄨㄌㄙㄌㄏㄉㄗㄅㄨㄐㄋㄘㄐㄓㄧㄓㄕㄑㄋㄧㄔㄑㄧㄖㄓㄔㄐㄐㄨㄩㄅㄖㄊㄨㄆㄧㄈㄊㄨㄜㄒㄔㄕㄎㄉㄗㄔㄊㄅㄒㄏㄧㄓㄔㄧㄧㄐㄒㄓㄘㄈㄅㄓㄗㄇㄐㄧㄒㄒㄘㄉㄘㄓㄡㄊㄊㄅㄗㄌㄐㄨㄈㄔㄎㄙㄓㄙㄒㄈㄩㄖㄌㄋㄩㄐㄇㄅㄉㄊㄏㄐㄒㄕㄑㄐㄘㄔㄙㄅㄒㄩㄧㄊㄙㄧㄈㄅㄐㄉㄗㄊㄍㄅㄔㄋㄘㄌㄘㄩㄗㄗㄅㄙㄠㄔㄩㄓㄗㄕㄔㄐㄔㄕㄏㄓㄑㄧㄉㄒㄌㄅㄆㄐㄌㄌㄇㄑㄒㄊㄧㄉㄓㄒㄕㄑㄐㄊㄗㄆㄒㄌㄔㄍㄌㄑㄔㄔㄨㄐㄅㄏㄔㄊㄉㄐㄐㄙㄈㄒㄐㄜㄐㄐㄊㄌㄅㄍㄒㄙㄒㄐㄇㄧㄐㄐㄑㄆㄈㄓㄞㄙㄧㄐㄋㄔㄧㄉㄐㄒㄎㄐㄔㄉㄐㄕㄗㄘㄅㄢㄖㄊㄔㄔㄌㄋㄐㄑㄇㄨㄋㄑㄋㄔㄌㄌㄌㄎㄅㄩㄅㄗㄓㄙㄧㄏㄑㄔㄌㄊㄨㄌㄔㄔㄖㄕㄏㄌㄌㄗㄋㄊㄧㄌㄋㄦㄨㄩㄗㄩㄒㄔㄓㄒㄒㄍㄉㄎㄉㄇㄊㄔㄦㄉㄦㄐㄊㄙㄧㄧㄕ兙ㄉㄑㄉㄈㄇㄕㄉ兡ㄐㄌㄏㄖㄨㄋㄑㄌㄩㄅㄍㄌㄒㄏㄌㄍㄊㄍㄒㄅㄑㄐㄉㄗㄈㄧㄐㄕㄐㄧㄐㄔㄐㄇㄖㄋㄩㄇㄍㄖㄘㄐㄘㄗㄍㄐㄇㄓㄇㄍㄒㄇㄇㄖㄧㄒㄎㄐㄋㄧㄇㄕㄍㄇㄓㄐㄩㄇㄎㄌㄈㄒㄇㄅㄉㄊㄍㄈㄅㄏㄔㄐㄏㄎㄧㄌㄆㄈㄇㄉㄒㄌㄑㄐㄐㄙㄇㄊㄑㄍㄓㄙㄐㄌㄑㄉㄌㄉㄍㄐㄧㄘㄞㄌㄔㄇㄓㄘㄙㄉㄐㄌㄌㄋㄒㄉㄐㄈㄈㄈㄈㄐㄔㄓㄈㄇㄓㄈㄈㄆㄈㄎㄏㄎㄍㄉㄆㄑㄒㄎㄊㄠㄔㄐㄉㄏㄏㄗㄉㄉㄉㄖㄖㄔㄈㄑㄧㄐㄎㄑㄘㄔㄨㄐㄉㄒㄏㄨㄐㄌㄩㄌㄌㄗㄍㄔㄈㄔㄑㄉㄕㄇㄌㄓㄆㄅㄐㄐㄆㄌㄕㄅㄔㄐㄍㄍㄉㄔㄎㄎㄉㄦㄓㄕㄑㄕㄘㄎㄐㄍㄘㄍㄎㄉㄐㄊㄐㄌㄌㄗㄩㄘㄒㄎㄌㄑㄕㄔㄍㄐㄘㄌㄊㄈㄆㄔㄑㄔㄗㄍㄨㄅㄐㄉㄑㄕㄉㄐㄐㄅㄧㄐㄏㄕㄐㄉㄉㄨㄍㄈㄕㄐㄍㄉㄎㄔㄔㄔㄊㄌㄌㄆㄕㄆㄎㄐㄍㄑㄐㄏㄓㄓㄌㄐㄆㄌㄍㄐㄍㄐㄐㄊㄏㄐㄐㄧㄐㄓㄔㄐㄇㄌㄓㄌㄧㄑㄅㄍㄐㄨㄇㄌㄐㄎㄒㄓㄉㄓㄋㄐㄑㄕㄧㄓㄇㄌㄐㄌㄌㄐㄎㄧㄨㄒㄇㄎㄐㄌㄏㄕㄎㄐㄍㄅㄇㄔㄌㄩㄩㄇㄎㄒㄐㄑㄌㄅㄇㄔㄌㄎㄇㄉㄒㄒㄎㄨㄧㄒㄨㄕㄌㄇㄌㄆㄕㄐㄑㄐㄔㄑㄒㄧㄐㄈㄐㄊㄐㄉㄒㄇㄒㄒㄌㄌㄔㄖㄑㄅㄕㄩㄐㄅㄍㄨㄩㄨㄒㄍㄍㄅㄘㄧㄒㄆㄐㄊㄍㄆㄜㄆㄈㄍㄉㄐㄍㄅㄏㄅㄋㄕㄈㄐㄧㄗㄐㄎㄐㄎㄏㄒㄑㄈㄍㄑㄗㄎㄈㄏㄩㄍㄎㄏㄉㄍㄌㄌㄙㄉㄐㄐㄒㄆㄑㄧㄎㄧㄅㄋㄑㄕㄒㄑㄋㄙㄗㄕㄨㄏㄅㄕㄒㄨㄏㄒㄨㄅㄗㄓㄒㄉㄇㄋㄉㄐㄅㄕㄅㄎㄅㄅㄓㄎㄌㄧㄌㄒㄍㄨㄒㄐㄐㄨㄤㄑㄓㄇㄧㄨㄕㄐㄑㄌㄔㄐㄒㄒㄐㄑㄨㄐㄜㄑㄒㄙㄔㄨㄜㄊㄌㄓㄏㄌㄧㄧㄧㄕㄉㄓㄆㄧㄑㄧㄓㄘㄇㄊㄌㄕㄏㄊㄗㄘㄈㄩㄘㄩㄒㄧㄌㄐㄕㄉㄔㄐㄐㄠㄍㄧㄙㄌㄔㄌㄌㄧㄧㄩㄙㄍㄌㄖㄑㄑㄦㄌㄉㄒㄓㄙㄘㄘㄘㄘㄞㄉㄧㄔㄐㄧㄕㄈㄕㄍㄅㄈㄖㄕㄕㄓㄑㄕㄅㄒㄒㄆㄙㄐㄨㄙㄉㄖㄘㄎㄍㄐㄌㄍㄉㄎㄓㄐㄓㄅㄉㄎㄊㄔㄕㄧㄑㄆㄧㄏㄙㄊㄔㄌㄉㄐㄌㄏㄇㄒㄇㄔㄍㄒㄧㄗㄏㄐㄉㄘㄊㄇㄏㄌㄊㄒㄓㄒㄧㄌㄚㄇㄡㄏㄧㄐㄔㄌㄊㄧㄈㄅㄑㄑㄐㄅㄈㄅㄉㄈㄜㄏㄊㄎㄕㄑㄏㄓㄧㄨㄨㄔㄋㄒㄒㄔㄉㄨㄏㄏㄨㄍㄧㄐㄌㄜㄍㄇㄉㄇㄔㄨㄍㄈㄐㄏㄔㄕㄋㄊㄈㄧㄉㄡㄌㄅㄩㄍㄨㄑㄨㄜㄕㄐㄆㄨㄋㄇㄌㄖㄧㄉㄓㄕㄓㄊㄒㄧㄑㄆㄗㄍㄘㄨㄒㄏㄋㄒㄆㄧㄒㄕㄏㄇㄉㄑㄐㄏㄗㄊㄉㄆㄆㄅㄈㄧㄏㄗㄏㄏㄐㄩㄈㄉㄓㄨㄎㄍㄎㄗㄅㄌㄉㄋㄊㄙㄒㄏㄑㄦㄜㄍㄓㄒㄧㄌㄗㄇㄇㄓㄧㄐㄓㄍㄕㄗㄒㄏㄏㄎㄏㄊㄒㄜㄒㄒㄍㄧㄌㄧㄞㄆㄕㄊㄏㄒㄉㄨㄏㄗㄧㄉㄆㄒㄞㄍㄎㄧㄉㄒㄅㄏㄋㄏㄒㄎㄉㄈㄐㄋㄇㄧㄏㄩㄌㄆㄇㄍㄛㄔㄕㄌㄋㄗㄏㄎㄒㄒㄌㄅㄓㄓㄌㄅㄇㄌㄙㄈㄅㄏㄏㄍㄕㄍㄧㄧㄍㄍㄅㄏㄙㄔㄧㄞㄐㄊㄒㄨㄌㄒㄊㄗㄑㄔㄨㄗㄧㄉㄑㄉㄑㄇㄇㄏㄉㄑㄌㄌㄙㄗㄏㄌㄕㄐㄗㄨㄈㄐㄏㄑㄕㄨㄕㄔㄦㄌㄑㄢㄗㄧㄋㄩㄊㄌㄕㄒㄊㄏㄞㄓㄋㄎㄓㄓㄕㄉㄏㄌㄚㄘㄒㄊㄨㄨㄘㄕㄍㄑㄑㄊㄉㄉㄧㄗㄅㄘㄔㄏㄧㄑㄓㄈㄌㄒㄆㄕㄌㄗㄧㄍㄆㄓㄙㄓㄋㄍㄌㄧㄉㄑㄔㄅㄉㄌㄒㄐㄊㄔㄊㄢㄐㄉㄎㄩㄨㄋㄕㄩㄓㄌㄐㄏㄏㄉㄓㄔㄨㄋㄩㄧㄗㄧㄛㄇㄏㄩㄔㄏㄏㄏㄒㄏㄐㄎㄓㄨㄕㄒㄏㄉㄋㄒㄌㄩㄙㄔㄑㄧㄉㄆㄘㄌㄧㄓㄨㄇㄧㄆㄅㄎㄒㄩㄐㄌㄎㄗㄏㄊㄧㄏㄕㄒㄑㄙㄩㄙㄏㄒㄞㄙㄇㄔㄏㄎㄉㄙㄔㄖㄙㄨㄐㄆㄨㄑㄕㄍㄗㄐㄌㄨㄨㄙㄔㄏㄙ嗧ㄏㄙㄑㄋㄏㄓㄙㄋㄍㄋㄉㄞㄑㄊㄅㄠㄠㄌㄗㄓㄇㄙㄙㄊㄉㄑㄐㄔㄐㄎㄊㄕㄘㄐㄞㄒㄆㄌㄍㄍㄒㄏㄏㄍㄡㄒㄗㄔㄒㄆㄉㄇㄇㄏㄌㄉㄍㄊㄧㄅㄧㄙㄐㄇㄒㄏㄇㄖㄗㄆㄌㄒㄐㄓㄔㄎㄗㄒㄙㄏㄈㄌㄑㄒㄔㄔㄉㄏㄒㄜㄗㄈㄔㄏㄗㄔㄘㄉㄩㄊㄘㄐㄧㄒㄑㄏㄌㄒㄉㄏㄧㄆㄐㄑㄒㄋㄌㄙㄧㄧㄉㄓㄛㄓㄐㄋㄏㄒㄑㄜㄗㄧㄕㄐㄩㄞㄩㄒㄎㄩㄆㄉㄍㄏㄉㄉㄒㄙㄆㄆㄧㄗㄋㄉㄌㄊㄏㄖㄏㄒㄧㄉㄆㄔㄐㄐㄏㄊㄔㄒㄇㄘㄊㄌㄏㄅㄧㄋㄧㄏㄇㄏㄓㄌㄌㄏㄋㄒㄇㄧㄌㄌㄌㄇㄉㄔㄆㄆㄒㄏㄇㄒㄉㄎㄧㄔㄧㄖㄉㄌㄊㄒㄐㄔㄏㄏㄓㄋㄒㄘㄌㄔㄔㄌㄧㄌㄋㄗㄙㄒㄗㄐㄗㄓㄌㄋㄋㄌㄌㄨㄏㄧㄑㄙㄋㄐㄏㄒㄧㄋㄊㄊㄉㄎㄩㄐㄆㄩㄘㄏㄏㄩㄜㄍㄎㄘㄊㄊㄨㄌㄍㄑㄖㄌㄍㄍㄊㄍㄊㄧㄍㄧㄏㄆㄩㄏㄩㄌㄑㄩㄑㄍㄔㄨㄩㄑㄎㄆㄩㄩㄧㄊㄊㄊㄊㄌㄏㄧㄏㄌㄌㄊㄧㄊㄊㄕㄆㄌㄎㄧㄗㄨㄍㄊㄨㄍㄆㄧㄉㄑㄑㄓㄓㄉㄑㄒㄕㄎㄔㄑㄋㄇㄐㄐㄓㄓㄅㄒㄧㄑㄇㄐㄖㄊㄈㄅㄅㄊㄎㄏㄗㄎㄅㄐㄉㄐㄐㄎㄉㄐㄐㄊㄌㄅㄨㄈㄓㄆㄅㄊㄎㄑㄊㄓㄊㄍㄆㄉㄍㄋㄊㄆㄐㄧㄈㄠㄌㄑㄇㄎㄍㄒㄅㄉㄔㄌㄓㄈㄏㄓㄔㄌㄌㄌㄌㄠㄉㄆㄇㄒㄉㄐㄏㄌㄘㄔㄌㄍㄧㄏㄉㄓㄈㄍㄧㄉㄉㄍㄔㄧㄧㄈㄍㄩㄉㄒㄎㄕㄕㄜㄅㄉㄏㄧㄎㄉㄎㄉㄎㄏㄋㄢㄒㄒㄩㄅㄈㄅㄧㄧㄏㄒㄔㄑㄍㄞㄅㄈㄑㄩㄐㄐㄉㄇㄌㄐㄔㄕㄐㄓㄌㄌㄅㄔㄏㄅㄕㄒㄍㄐㄧㄋㄉㄩㄅㄧㄑㄙㄆㄑㄨㄐㄌㄓㄎㄊㄉㄉㄊㄢㄘㄔㄅㄎㄓㄉㄧㄓㄧㄆㄐㄓㄑㄙㄐㄋㄎㄎㄊㄎㄋㄐㄉㄐㄍㄩㄜㄆㄍㄊㄌㄈㄧㄑㄎㄢㄕㄉㄋㄊㄔㄧㄏㄅㄌㄍㄉㄓㄏㄅㄅㄩㄉㄇㄐㄖㄜㄍㄎㄗㄩㄏㄜㄧㄧㄅㄐㄇㄔㄉㄊㄧㄈㄓㄐㄐㄏㄍㄔㄐㄆㄌㄒㄏㄌㄉㄨㄒㄐㄐㄎㄧㄊㄔㄩㄎㄙㄙㄕㄇㄊㄨㄔㄊㄊㄑㄓㄌㄓㄅㄙㄗㄉㄊㄨㄓㄒㄍㄓㄞㄍㄧㄎㄊㄩㄨㄒㄌㄏㄌㄔㄆㄅㄔㄌㄌㄡㄑㄇㄇㄓㄕㄕㄌㄔㄇㄅㄐㄘㄕㄓㄓㄎㄩㄉㄔㄓㄒㄍㄑㄐㄉㄕㄇㄘㄧㄊㄗㄑㄑㄌㄨㄓㄑㄗㄒㄕㄕㄅㄆㄎㄉㄈㄑㄇㄉㄉㄗㄉㄕㄉㄉㄊㄉㄇㄈㄏㄊㄉㄧㄓㄐㄠㄑㄐㄑㄎㄧㄆㄅㄉㄐㄧㄩㄒㄊㄌㄐㄏㄉㄖㄑㄒㄒㄒㄏㄞㄧㄉㄏㄖㄐㄌㄎㄌㄧㄊㄨㄏㄌㄌㄖㄌㄌㄖㄔㄒㄧㄌㄅㄨㄕㄖㄙㄓㄓㄕㄧㄇㄎㄓㄓㄏㄏㄎㄧㄏㄒㄎㄕㄇㄗㄕㄧㄓㄍㄔㄐㄈㄅㄓㄅㄙㄑㄌㄈㄘㄒㄒㄒㄋㄒㄎㄒㄨㄩㄇㄙㄉㄉㄧㄑㄨㄍㄍㄑㄇㄇㄧㄏㄔㄉㄗㄊㄊㄈㄍㄧㄧㄏㄍㄕㄊㄊㄊㄧㄅㄧㄎㄐㄉㄏㄎㄩㄐㄅㄣㄌㄏㄉㄧㄆㄐㄑㄋㄈㄒㄈㄉㄑㄎㄗㄏㄑㄎㄓㄅㄧㄐㄊㄗㄅㄒㄏㄈㄉㄒㄅㄉㄠㄕㄨㄏㄠㄨㄠㄐㄌㄉㄩㄐㄕㄈㄏㄅㄌㄉㄋㄋㄉㄋㄑㄐㄊㄐㄋㄔㄏㄒㄈㄐㄕㄖㄈㄨㄏㄓㄈㄇㄉㄖㄈㄐㄧㄏㄨㄓㄆㄉㄐㄎㄓㄧㄐㄩㄇㄈㄔㄩㄓㄋㄧㄋㄒㄈㄅㄩㄊㄈㄩㄈㄨㄩㄍㄉㄅㄋㄓㄓㄓㄉㄋㄩㄊㄒㄓㄜㄇㄇㄑㄅㄕㄑㄜㄏㄒㄈㄓㄇㄅㄇㄈㄌㄗㄗㄕㄖㄕㄧㄇㄐㄍㄙㄒㄨㄗㄐㄕㄆㄖㄧㄉㄐㄕㄐㄍㄒㄏㄐㄐㄍㄌㄐㄐㄧㄋㄓㄐㄐㄒㄏㄍㄐㄎㄧㄇㄌㄆㄜㄧㄧㄔㄕㄧㄕㄍㄑㄗㄙㄨㄏㄨㄌㄧㄖㄐㄌㄆㄒㄕㄌㄔㄒㄇㄈㄙㄇㄨㄎㄔㄔㄊㄋㄒㄋㄩㄋㄆㄋㄐㄕㄓㄏㄉㄓㄜㄆㄊㄒㄇㄨㄧㄨㄞㄧㄩㄙㄩㄨㄌㄒㄐㄑㄓㄑㄒㄓㄉㄔㄌㄞㄜㄜㄌㄇㄘㄆㄐㄆㄘㄌㄨㄅㄒㄕㄑㄏㄈㄨㄖㄊㄈㄈㄐㄊㄋㄑㄐㄏㄐㄑㄉㄒㄏㄨㄌㄅㄧㄓㄔㄈㄐㄌㄢㄌㄎㄧㄧㄐㄌㄉㄒㄏㄏㄧㄔㄕㄊㄉㄧㄨㄋㄖㄐㄊㄒㄩㄨㄉㄖㄇㄉㄖㄑㄏㄨㄑㄔㄇㄈㄐㄉㄧㄓㄇㄏㄇㄢㄧㄒㄐㄨㄇㄩㄓㄑㄕㄒㄊㄌㄇㄖㄙㄆㄨㄨㄘㄏㄠㄐㄅㄒㄊㄍㄔㄧㄆㄒㄩㄧㄖㄖㄔㄌㄇㄆㄠㄇㄍㄎㄑㄐㄙㄓㄩㄐㄖㄇㄧㄐㄙㄋㄒㄊㄆㄌㄋㄅㄞㄆㄆㄧㄆㄩㄌㄒㄇㄧㄓㄎㄩㄋㄌㄉㄍㄧㄐㄓㄔㄗㄏㄋㄌㄇㄓㄏㄏㄠㄋㄑㄇㄆㄍㄨㄑㄊㄓㄇㄒㄒㄇㄌㄌㄏㄍㄉㄓㄒㄧㄏㄒㄎㄖㄒㄧㄔㄐㄇㄈㄈㄒㄧㄏㄐㄈㄕㄅㄕㄙㄑㄌㄏㄒㄋㄉㄧㄘㄞㄋㄋㄇㄊㄔㄐㄘㄩㄆㄖㄖㄋㄧㄊㄧㄑㄋㄩㄧㄇㄅㄇㄕㄒㄋㄉㄌㄩㄌㄧㄕㄌㄐㄋㄌㄒㄧㄕㄏㄑㄇㄌㄌㄧㄓㄌㄗㄐㄐㄐㄎㄩㄇㄗㄘㄙㄈㄅㄗㄒㄒㄇㄙㄊㄅㄐㄍㄋㄒㄧㄓㄏㄌㄙㄋㄇㄘㄑㄕㄔㄧㄗㄋㄈㄗㄌㄒㄅㄖㄋㄋㄋㄧㄌㄇㄋㄖㄊㄍㄓㄑㄩㄕㄢㄊㄙㄨㄖㄧㄏㄧㄐㄓㄇㄓㄉㄏㄗㄍㄓㄉㄨㄧㄅㄕㄕㄔㄕㄎㄒㄕㄧㄏㄧㄊㄕㄒㄍㄔㄑㄍㄒㄗㄓㄅㄏㄧㄒㄐㄕㄔㄖㄏㄇㄎㄎㄅㄙㄘㄗㄐㄩㄐㄧㄇㄎㄑㄏㄓㄐㄈㄋㄅㄏㄇㄑㄏㄩㄕㄋㄐㄋㄓㄩㄅㄎㄋㄑㄇㄔㄐㄍㄑㄏㄨㄌㄕㄋㄓㄕㄨㄒㄎㄏㄌㄐㄏㄧㄧㄅㄑㄔㄅㄈㄘㄉㄙㄒㄉㄌㄉㄕㄆㄈㄓㄈㄕㄎㄐㄐㄓㄨㄗㄒㄕㄉㄉㄒㄐㄕㄦㄦㄦㄍㄐㄕㄔㄕㄕㄇㄍㄔㄌㄒㄒㄎㄨㄨㄧㄌㄌㄧㄇㄨㄨㄨㄍㄧㄉㄎㄓㄐㄍㄍㄍㄊㄍㄍㄕㄧㄔㄎㄋㄐㄨㄋㄐㄆㄘㄒㄅㄐㄐㄊㄑㄊㄐㄨㄉㄕㄕㄆㄐㄒㄓㄒㄋㄓㄒㄨㄇㄜㄌㄆㄊㄈㄕㄒㄊㄌㄌㄒㄘㄌㄐㄒㄐㄐㄌㄐㄕㄒㄔㄊㄋㄕㄨㄒㄌㄜㄏㄏㄌㄧㄑㄖㄨㄏㄕㄩㄔㄙㄑㄖㄩㄅㄧㄤㄧㄨㄐㄜㄐㄑㄈㄨㄑㄘㄑㄑㄔㄐㄑㄍㄒㄠㄌㄉㄅㄗㄗㄧㄐㄍㄎㄍㄒㄆㄌㄊㄑㄧㄈㄒㄐㄌㄊㄆㄠㄉㄎㄩㄑㄏㄆㄇㄢㄊㄌㄔㄆㄉㄏㄎㄒㄇㄊㄒㄧㄅㄏㄅㄌㄜㄈㄒㄉㄌㄣㄦㄍㄑㄉㄧㄇㄕㄢㄨㄏㄓㄇㄌㄐㄊㄨㄧㄑㄒㄌㄧㄐㄓㄌㄐㄜㄜㄩㄒㄅㄑㄑㄈㄈㄋㄌㄧㄒㄖㄉㄕㄔㄊㄍㄐㄍㄒㄧㄨㄌㄎㄌㄌㄒㄑㄎㄔㄔㄊㄌㄏㄐㄌㄑㄇㄎㄎㄗㄍㄘㄧㄧㄍㄌㄌㄌㄐㄉㄓㄍㄧㄉㄏㄓㄨㄒㄆㄧㄙㄐㄅㄗㄎㄉㄓㄍㄧㄗㄗㄏㄩㄨㄧㄈㄑㄧㄊㄧㄓㄕㄗㄧㄜㄓㄎㄌㄧㄇㄏㄐㄐㄏㄊㄕㄇㄑㄨㄩㄗㄌㄎㄧㄧㄨㄗㄔㄙㄖㄎㄑㄩㄑㄌㄊㄉㄒㄨㄘㄉㄖㄐㄎㄌㄨㄙㄑㄗㄨㄅㄉㄘㄑㄩㄋㄘㄐㄕㄖㄙㄗㄐㄌㄎㄔㄉㄘㄉㄊㄌㄓㄓㄓㄠㄘㄑㄑㄘㄗㄉㄉㄒㄩㄆㄌㄒㄘㄅㄑㄐㄧㄌㄓㄌㄌㄌㄐㄉㄉㄗㄐㄍㄧㄐㄧㄐㄕㄧㄒㄋㄧㄧㄧㄋㄒㄐㄒㄎㄒㄉㄠㄗㄨㄧㄖㄉㄌㄐㄩㄩㄧㄖㄐㄌㄍㄌㄌㄉㄖㄒㄐㄔㄧㄎㄧㄨㄋㄑㄔㄘㄌㄉㄉㄋㄧㄧㄧㄎㄧㄔㄎㄔㄓㄏㄐㄒㄔㄔㄌㄍㄗㄑㄐㄍㄐㄨㄆㄆㄔㄑㄑㄐㄧㄙㄅㄓㄓㄒㄧㄐㄒㄐㄅㄒㄐㄈㄗㄅㄕㄅㄉㄕㄈㄋㄕㄈㄆㄓㄒㄏㄉㄨㄓㄊㄉㄇㄆㄆㄊㄅㄌㄓㄓㄅㄓㄉㄇㄧㄧㄆㄑㄐㄖㄕㄉㄓㄕㄑㄓㄕㄑㄒㄅㄉㄍㄔㄆㄓㄙㄨㄉㄨㄔㄕㄑㄗㄍㄇㄉㄏㄓㄒㄇㄨㄨㄈㄧㄅㄆㄉㄍㄆㄏㄊㄇㄐㄊㄏㄓㄕㄇㄇㄅㄍㄗㄇㄅㄓㄐㄔㄈㄓㄏㄈㄔㄅㄅㄓㄇㄑㄔㄈㄇㄅㄔㄇㄔㄐㄒㄌㄍㄆㄋㄐㄅㄅㄒㄍㄧㄏㄧㄧㄐㄍㄆㄊㄗㄍㄓㄇㄑㄅㄑㄉㄔㄍㄧㄅㄐㄒㄌㄨㄓㄎㄧㄉㄆㄉㄧㄇㄍㄘㄈㄊㄆㄈㄒㄧㄓㄊㄓㄒㄉㄗㄒㄊㄍㄎㄇㄊㄧㄅㄅㄔㄌㄅㄐㄢㄕㄎㄩㄊㄙㄕㄑㄩㄩㄇㄙㄘㄒㄈㄐㄜㄨㄌㄕㄌㄌㄙㄓㄅㄑㄐㄐㄐㄠㄎㄌㄧㄌㄉㄌㄧㄔㄔㄊㄙㄒㄇㄔㄨㄈㄍㄎㄎㄅㄑㄒㄌㄌㄌㄌㄐㄧㄒㄊㄩㄌㄊㄧㄒㄧㄊㄉㄆㄐㄏㄋㄏㄍㄋㄎㄅㄧㄑㄋㄈㄐㄧㄧㄗㄅㄧㄧㄦㄙㄕㄦㄕㄕㄍㄉㄧㄏㄈㄏㄨㄊㄔㄐㄅㄕㄉㄓㄐㄊㄈㄉㄇㄒㄏㄔㄋㄐㄓㄧㄇㄑㄨㄕㄖㄒㄐㄉㄓㄐㄑㄆㄉㄑㄅㄅㄕㄉㄐㄍㄍㄈㄅㄎㄐㄅㄒㄉㄍㄐㄏㄇㄍㄨㄐㄐㄐㄍㄉㄌㄌㄊㄏㄓㄏㄏㄧㄧㄧㄧㄩㄩㄕㄒㄨㄊㄧㄧㄩㄔㄘㄅㄉㄅㄆㄩㄆㄓㄧㄔㄔㄓㄊㄐㄆㄓㄧㄨㄔㄅㄉㄌㄈㄨㄓㄘㄨㄐㄉㄒㄒㄏㄧㄏㄌㄏㄨㄔㄓㄒㄐㄊㄘㄓㄌㄘㄉㄆㄒㄉㄐㄔㄓㄘㄓㄌㄩㄒㄐㄐㄕㄐㄅㄏㄈㄒㄨㄆㄧㄨㄒㄓㄆㄊㄉㄓㄓㄅㄉㄔㄔㄐㄏㄐㄏㄇㄌㄒㄅㄑㄒㄒㄅㄧㄌㄖㄉㄉㄍㄐㄖㄖㄔㄊㄊㄊㄍㄑㄕㄘㄓㄨㄇㄒㄈㄧㄊㄇㄨㄓㄔㄨㄐㄨㄒㄐㄧㄨㄘㄙㄎㄩㄅㄓㄑㄘㄔㄊㄊㄑㄋㄏㄒㄋㄎㄒㄒㄎㄏㄎㄈㄏㄊㄙㄨㄡㄔㄔㄐㄧㄅㄔㄇㄆㄗㄗㄧㄐㄅㄋㄋㄓㄆㄅㄊㄏㄏㄐㄉㄌㄙㄔㄉㄉㄧㄊㄧㄈㄐㄆㄒㄩㄋㄍㄈㄒㄅㄧㄑㄒㄘㄅㄏㄒㄔㄅㄕㄒㄊㄩㄗㄉㄇㄓㄧㄕㄋㄒㄕㄒㄌㄏㄎㄇㄓㄒㄌㄊㄏㄉㄏㄎㄍㄏㄒㄐㄕㄙㄏㄑㄧㄏㄏㄔㄐㄧㄒㄍㄌㄏㄗㄒㄔㄕㄋㄏㄣㄎㄉㄊㄍㄑㄒㄑㄩㄆㄎㄉㄏㄜㄒㄊㄧㄎㄘㄋㄩㄇㄩㄩㄩㄆㄎㄑㄩㄩㄊㄐㄒㄓㄌㄊㄏㄏㄑㄊㄅㄧㄑㄏㄒㄅㄇㄧㄏㄙㄑㄔㄎㄨㄨㄧㄌㄌㄏㄘㄧㄩㄌㄋㄋㄜㄑㄒㄑㄨㄇㄘㄈㄅㄉㄘㄔㄇㄌㄐㄍㄍㄒㄉㄑㄎㄊㄌㄒㄎㄍㄋㄑㄔㄉㄍㄓㄐㄨㄩㄐㄐㄌㄩㄏㄏㄑㄊㄊㄊㄋㄨㄔㄏㄏㄒㄔㄒㄨㄏㄜㄙㄗㄐㄩㄉㄐㄘㄔㄉㄅㄑㄘㄉㄍㄉㄋㄩㄒㄓㄉㄏㄔㄑㄖㄒㄘㄅㄇㄗㄊㄑㄔㄅㄒㄨㄍㄑㄨㄩㄩㄅㄒㄏㄇㄅㄧㄇㄩㄎㄉㄧㄜㄔㄇㄑㄎㄩㄞㄑㄧㄋㄍㄩㄗㄙㄌㄈㄧㄎㄎㄑㄍㄩㄙㄙㄑㄧㄙㄏㄐㄍㄐㄔㄋㄒㄎㄓㄩㄘㄒㄕㄅㄎㄩㄒㄏㄩㄧㄌㄙㄊㄧㄘㄒㄑㄊㄏㄩㄕㄇㄍㄕㄘㄆㄇㄇㄍㄔㄘㄘㄘㄘㄇㄊㄓㄊㄠㄕㄇㄍㄑㄗㄐㄏㄎㄌㄡㄙㄑㄧㄌㄕㄨㄊㄇㄑㄕㄩㄑㄎㄉㄓㄌㄐㄑㄑㄩㄆㄌㄘㄧㄔㄓㄊㄔㄑㄑㄆㄅㄅㄑㄐㄗㄔㄌㄆㄎㄏㄑㄔㄧㄧㄒㄒㄉㄊㄉㄉㄉㄙㄐㄘㄒㄈㄈㄌㄌㄔㄏㄑㄒㄇㄐㄌㄨㄘㄐㄘㄒㄊㄕㄆㄧㄔㄒㄋㄉㄊㄐㄙㄏㄐㄨㄒㄉㄑㄑㄐㄘㄎㄒㄧㄠㄇㄧㄌㄙㄐㄏㄇㄌㄞㄌㄧㄎㄒㄔㄩㄧㄉㄇㄞㄇㄉㄑㄇㄌㄇㄔㄓㄋㄋㄧㄧㄅㄓㄎㄎㄧㄈㄌㄇㄔㄏㄔㄇㄌㄏㄒㄖㄔㄐㄐㄏㄕㄧㄌㄋㄇㄊㄐㄍㄍㄓㄍㄩㄨㄐㄒㄕㄖㄒㄔㄨㄐㄍㄐㄑㄏㄑㄓㄉㄑㄐㄉㄗㄐㄐㄓㄎㄐㄎㄍㄉㄓㄑㄍㄐㄐㄩㄐㄧㄌㄏㄓㄒㄒㄔㄉㄑㄏㄏㄏㄜㄕㄊㄇㄏㄌㄈㄙㄅㄉㄐㄕㄧㄧㄕㄏㄈㄧㄕㄕㄘㄓㄑㄌㄆㄅㄉㄖㄈㄖㄗㄊㄓㄉㄎㄩㄎㄏㄕㄔㄊㄍㄎㄨㄉㄑㄓㄖㄎㄇㄙㄧㄋㄅㄔㄖㄒㄑㄅㄐㄩㄈㄠㄒㄆㄓㄓㄜㄉㄓㄔㄐㄧㄎㄅㄔㄐㄨㄏㄩㄐㄅㄑㄉㄓㄩㄨㄋㄧㄕㄓㄆㄊㄉㄎㄓㄆㄈㄆㄅㄠㄗㄊㄎㄌㄑㄩㄏㄅㄅㄓㄆㄋㄅㄆㄊㄧㄓㄓㄧㄅㄏㄋㄧㄉㄔㄆㄐㄇㄇㄔㄧㄔㄑㄇㄔㄐㄈㄓㄓㄉㄔㄇㄋㄌㄈㄆㄅㄆㄌㄋㄍㄑㄐㄊㄅㄊㄊㄠㄐㄓㄆㄓㄅㄅㄉㄋㄐㄎㄌㄐㄑㄩㄌㄋㄅㄗㄑㄏㄎㄕㄐㄓㄋㄍㄍㄑㄕㄘㄗㄎㄧㄒㄘㄏㄆㄓㄕㄋㄅㄔㄍㄓㄎㄉㄉㄓㄑㄢㄋㄓㄍㄐㄎㄉㄋㄊㄌㄓㄌㄉㄨㄐㄌㄐㄓㄌㄧㄨㄊㄒㄋㄉㄐㄓㄐㄏㄒㄩㄞㄊㄋㄘㄅㄍㄊㄓㄔㄙㄙㄎㄇㄋㄐㄆㄐㄧㄊㄕㄖㄨㄒㄔㄈㄐㄨㄐㄐㄊㄎㄏㄊㄓㄆㄌㄅㄏㄕㄋㄐㄗㄕㄧㄐㄅㄨㄅㄗㄧㄓㄌㄙㄊㄌㄙㄅㄐㄏㄉㄨㄨㄑㄆㄕㄌㄇㄇㄈㄅㄐㄉㄨㄞㄐㄩㄗㄔㄔㄐㄊㄅㄋㄋㄖㄗㄨㄑㄒㄔㄉㄙㄌㄑㄍㄉㄕㄉㄆㄉㄓㄏㄐㄊㄑㄑㄆㄕㄑㄌㄧㄧㄐㄓㄌㄍㄧㄏㄧㄓㄌㄘㄊㄔㄅㄐㄊㄎㄊㄧㄘㄓㄐㄊㄑㄎㄅㄆㄐㄌㄍㄇㄐㄓㄉㄇㄔㄙㄍㄆㄩㄋㄐㄓㄐㄐㄩㄧㄎㄋㄏㄖㄆㄨㄙㄗㄒㄇㄊㄋㄔㄕㄗㄓㄧㄒㄩㄅㄧㄏㄧㄗㄢㄒㄧㄨㄎㄔㄐㄊㄌㄌㄔㄎㄐㄐㄊㄐㄏㄍㄔㄒㄉㄒㄩㄑㄧㄔㄓㄅㄧㄨㄅㄌㄨㄑㄔㄍㄌㄗㄍㄐㄍㄑㄖㄑㄔㄔㄓㄙㄙㄅㄔㄖㄅㄘㄙㄎㄧㄉㄓㄋㄌㄐㄙㄑㄍㄒㄕㄙㄐㄇㄜㄔㄋㄕㄊㄓㄊㄆㄅㄉㄌㄊㄏㄓㄨㄏㄑㄨㄑㄊㄓㄜㄒㄋㄑㄔㄓㄍㄨㄣㄕㄎㄕㄕㄅㄧㄅㄙㄊㄙㄔㄙㄐㄔㄔㄍㄅㄈㄕㄉㄑㄙㄓㄌㄔㄔㄍㄌㄌㄌㄗㄍㄏㄓㄔㄊㄏㄘㄋㄇㄐㄍㄧㄓㄠㄓㄋㄇㄔㄎㄔㄕㄊㄐㄇㄇㄓㄘㄎㄅㄐㄧㄍㄑㄌㄐㄧㄐㄆㄆㄌㄉㄒㄖㄍㄗㄧㄒㄔㄔㄙㄋㄏㄙㄏㄍㄉㄗㄋㄌㄓㄏㄓㄐㄐㄘㄉㄉㄔㄅㄔㄐㄈㄌㄅㄈㄑㄅㄘㄓㄓㄨㄆㄑㄉㄋㄏㄒㄌㄐㄘㄊㄏㄑㄨㄐㄍㄩㄌㄋㄌㄕㄓㄗㄆㄔㄐㄉㄙㄘㄑㄑㄏㄐㄑㄎㄉㄒㄎㄆㄅㄠㄐㄧㄜㄇㄙㄇㄐㄊㄓㄉㄒㄌㄘㄐㄧㄖㄧㄧㄋㄨㄐㄅㄋㄍㄓㄓㄎㄇㄐㄒㄌㄊㄅㄙㄌㄌㄖㄊㄆㄧㄌㄘㄕㄗㄋㄒㄐㄏㄌㄌㄏㄧㄌㄌㄑㄑㄗㄑㄌㄒㄧㄇㄖㄔㄨㄘㄒㄕㄌㄐㄇㄔㄗㄌㄊㄗㄌㄉㄨㄉㄐㄐㄌㄌㄋㄓㄍㄍㄑㄒㄆㄆㄕㄎㄧㄍㄧㄍㄍㄅㄈㄓㄆㄉㄎㄇㄨㄍㄏㄘㄒㄇㄔㄍㄉㄒㄐㄇㄔㄐㄕㄉㄩㄔㄠㄅㄒㄐㄉㄌㄋㄅㄔㄉㄉㄧㄍㄙㄎㄧㄉㄐㄊㄒㄉㄐㄐㄧㄒㄇㄕㄞㄑㄞㄓㄉㄓㄈㄕㄌㄑㄒㄧㄐㄕㄐㄓㄧㄌㄅㄌㄒㄒㄨㄒㄑㄑㄓㄅㄐㄓㄌㄈㄅㄅㄌㄩㄌㄨㄉㄕㄌㄐㄏㄒㄐㄩㄓㄐㄨㄊㄉㄐㄔㄧㄈㄑㄓㄑㄓㄓㄉㄘㄙㄒㄓㄓㄑㄌㄓㄔㄉㄓㄈㄔㄏㄩㄕㄆㄧㄇㄆㄑㄓㄇㄌㄆㄆㄌㄈㄈㄒㄐㄐㄋㄗㄓㄧㄌㄕㄐㄩㄧㄑㄓㄈㄆㄈㄓㄎㄙㄩㄨㄐㄐㄐㄏㄖㄉㄐㄓㄗㄒㄊㄒㄒㄍㄌㄍㄏㄊㄉㄒㄔㄕㄎㄧㄕㄨㄇㄇㄊㄔㄨㄩㄅㄤㄗㄅㄐㄎㄕㄏㄈㄏㄍㄔㄒㄇㄏㄈㄑㄏㄧㄒㄒㄧㄗㄈㄊㄕㄐㄧㄗㄅㄒㄧㄒㄆㄓㄌㄔㄏㄇㄗㄇㄅㄒㄏㄓㄗㄕㄕㄩㄈㄉㄇㄋㄔㄨㄉㄞㄅㄤㄓㄌㄒㄎㄊㄔㄕㄏㄏㄒㄎㄒㄐㄐㄓㄐㄕㄊㄏㄧㄍㄒㄕㄒㄧㄩㄏㄏㄏㄐㄨㄒㄎㄓㄒㄔㄕㄅㄓㄓㄨㄨㄏㄏㄔㄨㄊㄓㄗㄓㄆㄐㄒㄕㄋㄒㄑㄑㄐㄍㄓㄧㄓㄢㄨㄌㄌㄔㄨㄒㄗㄈㄒㄍㄧㄒㄩㄏㄒㄇㄎㄧㄧㄕㄨㄕㄑㄇㄋㄐㄋㄢㄧㄔㄧㄙㄆㄇㄐㄎㄍㄨㄔㄑㄏㄧㄌㄞㄐㄐㄇㄗㄒㄏㄇㄇㄘㄋㄓㄏㄅㄏㄒㄔㄌㄒㄊㄐㄆㄌㄊㄒㄧㄐㄏㄉㄧㄧㄌㄊㄊㄒㄈㄕㄓㄏㄧㄒㄒㄕㄐㄅㄐㄧㄞㄧㄖㄕㄇㄒㄧㄆㄌㄔㄎㄉㄌㄧㄏㄌㄒㄖㄌㄋㄌㄌㄕㄊㄧㄓㄩㄩㄑㄧㄍㄧㄏㄏㄕㄘㄘㄕㄇㄘㄘㄊㄗㄘㄒㄏㄧㄑㄈㄆㄩㄧㄖㄆㄈㄈㄌㄈㄑㄊㄋㄊㄕㄓㄌㄌㄗㄇㄏㄨㄊㄔㄐㄑㄧㄗㄨㄊㄌㄌㄇㄌㄇㄉㄨㄇㄅㄓㄕㄕㄇㄓㄖㄅㄆㄉㄉㄉㄌㄍㄐㄐㄅㄒㄔㄘㄕㄖㄗㄑㄑㄩㄍㄨㄔㄕㄒㄈㄨㄗㄌㄒㄘㄘㄖㄅㄊㄉㄓㄇㄔㄧㄍㄍㄉㄌㄑㄕㄍㄊㄐㄇㄨㄌㄐㄇㄧㄇㄇㄙㄩㄏㄈㄅㄐㄉㄍㄧㄒㄔㄔㄆㄕㄏㄒㄔㄓㄔㄙㄅㄙㄐㄨㄐㄍㄐㄇㄆㄅㄨㄤㄈㄈㄧㄈㄋㄒㄏㄧㄉㄒㄓㄧㄌㄖㄜㄇㄓㄍㄓㄘㄩㄏㄕㄕㄗㄉㄌㄌㄐㄔㄙㄑㄈㄓㄒㄒㄎㄆㄊㄒㄓㄍㄒㄐㄐㄍㄅㄇㄧㄧㄧㄕㄋㄅㄊㄧㄌㄅㄋㄌㄏㄅㄈㄓㄉㄘㄧㄈㄅㄇㄍㄑㄖㄖㄇㄕㄙㄓㄒㄧㄕㄍㄊㄓㄋㄋㄩㄉㄓㄓㄔㄉㄍㄅㄐㄠㄈㄐㄅㄉㄎㄋㄓㄅㄌㄔㄕㄙㄓㄆㄕㄍㄓㄧㄔㄐㄕㄓㄌㄇㄌㄖㄓㄗㄅㄓㄓㄌㄉㄌㄕㄌㄌㄩㄕㄒㄕㄑㄓㄑㄌㄧㄒㄓㄌㄙㄍㄎㄅㄖㄒㄅㄖㄅㄗㄔㄧㄘㄒㄓㄐㄗㄦㄦㄧㄈㄍㄎㄌㄓㄌㄧㄧㄏㄍㄧㄕㄍㄗㄌㄈㄐㄏㄍㄊㄍㄨㄎㄖㄢㄢㄐㄧㄓㄎㄓㄑㄊㄙㄙㄏㄐㄐㄒㄉㄓㄩㄗ桛ㄧㄐㄌㄓㄧㄖㄓㄉㄑㄑㄏㄍㄐㄓㄒㄙㄕㄓㄅㄊㄎㄐㄆㄅㄈㄖㄊㄐㄒㄌㄌㄈㄑㄨㄐㄍㄙㄌㄑㄊㄧㄇㄅㄌㄆㄓㄉㄒㄊㄗㄠㄍㄅㄉㄏㄗㄓㄖㄅㄍㄐㄏㄨㄋㄐㄊㄐㄒㄌㄏㄕㄔㄈㄙㄇㄨㄌㄌㄉㄑㄧㄙㄐㄊㄒㄎㄓㄕㄔㄈㄨㄐㄌㄅㄒㄈㄊㄓㄌㄌㄐㄓㄌㄌㄑㄅㄌㄘㄑㄇㄑㄑㄘㄍㄔㄉㄈㄆㄅㄅㄏㄗㄔㄗㄐㄌㄆㄩㄩㄍㄐㄉㄊㄍㄨㄉㄘㄈㄔㄓㄑㄩㄧㄩㄑㄧㄙㄖㄔㄌㄑㄓㄈㄎㄌㄗㄗㄓㄍㄈㄈㄕㄑㄋㄨㄍㄌㄏㄐㄧㄔㄐㄐㄔㄗㄌㄑㄓㄓㄧㄐㄅㄐㄓㄗㄅㄆㄉㄔㄔㄇㄏㄐㄍㄒㄉㄑㄉㄍㄉㄌㄓㄑㄇㄈㄍㄆㄕㄧㄊㄙㄉㄧㄈㄨㄨㄉㄐㄗㄐㄧㄕㄒㄧㄧㄔㄐㄔㄩㄏㄓㄨㄆㄅㄧㄏㄒㄖㄧㄌㄧㄅㄏㄎㄐㄎㄙㄈㄒㄊㄓㄐㄇㄇㄔㄏㄏㄌㄌㄊㄋㄩㄧㄇㄙㄒㄒㄧㄓㄆㄉㄐㄐㄧㄔㄉㄩㄗㄨㄇㄊㄐㄐㄎㄑㄧㄖㄏㄌㄌㄑㄒㄆㄕㄍㄊㄌㄨㄩㄔㄌㄐㄕㄔㄅㄒㄐㄧㄓㄈㄋㄇㄌㄖㄍㄐㄐㄊㄧㄓㄅㄕㄩㄗㄇㄙㄐㄧㄐㄏㄍㄈㄓㄑㄇㄙㄩㄒㄖㄕㄓㄘㄨㄊㄌㄖㄊㄑㄓㄙㄕㄊㄎㄒㄍㄑㄍㄍㄙㄆㄊㄍㄔㄉㄋㄐㄕㄍㄔㄑㄔㄑㄏㄇㄒㄍㄍㄓㄊㄑㄧㄉㄐㄎㄗㄉㄌㄅㄓㄙㄒㄐㄌㄏㄩㄑㄍㄍㄍㄊㄏㄑㄙㄘㄆㄧㄏㄐㄏㄏㄍㄋㄧㄍㄎㄍㄍㄘㄇㄐㄉㄓㄌㄌㄔㄘㄌㄒㄑㄕㄈㄊㄍㄗㄙㄌㄌㄌㄇㄌㄔㄙㄎㄔㄊㄅㄌㄐㄓㄓㄕㄓㄇㄇㄋㄧㄊㄆㄓㄕㄒㄑㄏㄐㄘㄐㄧㄑㄒㄧㄦㄒㄓㄑㄗㄘㄆㄕㄏㄎㄓㄗㄩㄕㄒㄔㄉㄈㄍㄇㄨㄑㄖㄌㄌㄑㄒㄖㄈㄓㄊㄌㄩㄕㄉㄔㄊㄇㄐㄔㄙㄐㄐㄉㄏㄐㄋㄒㄊㄋㄖㄓㄊㄗㄈㄑㄖㄏㄑㄍㄌㄌㄍㄔㄒㄕㄗㄙㄐㄉㄐㄌㄐㄔㄩㄊㄕㄐㄊㄌㄋㄧㄒㄏㄕㄗㄒㄔㄍㄐㄗㄧㄑㄆㄧㄌㄈㄏㄉㄐㄙㄅㄆㄔㄔㄓㄍㄐㄐㄐㄑㄓㄐㄑㄉㄧㄅㄙㄕㄌㄌㄔㄇㄧㄊㄊㄇㄑㄊㄅㄏㄐㄑㄋㄋㄧㄍㄎㄧㄋㄑㄧㄑㄇㄓㄍㄔㄐㄎㄆㄉㄔㄍㄇㄧㄓㄏㄑㄌㄌㄙㄌㄌㄘㄌㄇㄏㄡㄌㄓㄍㄉㄩㄌㄈㄓㄙㄌㄐㄔㄑㄓㄌㄧㄌㄓㄔㄐㄜㄙㄏㄋㄩㄌㄌㄐㄒㄍㄐㄒㄌㄧㄐㄧㄧㄧㄒㄋㄅㄔㄌㄐㄕㄕㄨㄘㄑㄑㄘㄐㄩㄌㄌㄘㄌㄉㄐㄧㄌㄌㄓㄌㄌㄅㄋㄩㄌㄍㄑㄘㄏㄒㄩㄧㄑㄡㄒㄔㄔㄑㄎㄧㄐㄒㄒㄏㄩㄎㄌㄎㄕㄒㄞㄑㄑㄒㄔㄑㄎㄎㄎㄎㄔㄕㄍㄧㄒㄒㄩㄑㄒㄧㄍㄨㄊㄐㄡㄏㄊㄏㄒㄆㄒㄒㄔㄕㄕㄏㄔㄧㄜㄩㄔㄏㄓㄓㄘㄅㄨㄑㄅㄅㄨㄐㄑㄔㄙㄔㄙㄓㄙㄙㄌㄗㄩㄌㄍㄉㄜㄙㄐㄓㄇㄇㄧㄇㄘㄧㄊㄕㄉㄕㄒㄒㄕㄘㄐㄆㄑㄑㄙㄑㄩㄌㄧㄈㄓㄧㄘㄏㄉㄐㄉㄓㄩㄨㄔㄅㄊㄐㄕㄧㄉㄐㄏㄘㄧㄉㄉㄐㄌㄅㄉㄐㄐㄕㄡㄉㄓㄧㄑㄧㄕㄑㄎㄒㄒㄉㄏㄏㄍㄑㄐㄧㄡㄏㄉㄧㄒㄨㄍㄇㄇㄇㄞㄐㄉㄩㄅㄅㄅㄆㄆㄅㄔㄇㄏㄘㄆㄌㄐㄓㄙㄇㄊㄒㄦㄖㄒㄐㄇㄏㄑㄉㄕㄊㄆㄐㄉㄘㄅㄙㄙㄇㄙㄕㄕㄊㄏㄐㄊㄙㄌㄇㄇㄊㄖㄔㄆㄌㄓㄙㄓㄇㄌㄑㄉㄕㄉㄇㄐㄇㄑㄆㄋㄑㄉㄒㄔㄈㄧㄋㄅㄈㄕㄉㄑㄑㄧㄒㄏㄧㄢㄧㄎㄑㄧㄉㄉㄌㄑㄧㄩㄩㄕㄕㄓㄅㄩㄉㄕㄌㄋㄊㄈㄐㄊㄓㄑㄅㄗㄇㄘㄏㄉㄏㄔㄓㄔㄨㄈㄉㄒㄊㄇㄑㄑㄕㄆㄏㄑㄨㄨㄒㄙㄖㄍㄐㄔㄨㄊㄐㄊㄓㄓㄑㄇㄍㄨㄐㄐㄖㄐㄏㄊㄑㄐㄅㄅㄍㄨㄓㄈㄒㄐㄏㄋㄑㄈㄒㄒㄑㄧㄨㄩㄩㄏㄧㄕㄔㄉㄧㄉㄏㄏㄑㄇㄋㄇㄉㄇㄇㄔㄆㄅㄕㄓㄆㄆㄓㄗㄍㄌㄇㄗㄈㄡㄌㄌㄘㄈㄨㄏㄇㄇㄕㄐㄗㄊㄊㄊㄏㄌㄇㄧㄈㄈㄧㄊㄓㄓㄍㄓㄧㄙㄎㄐㄐㄒㄑㄧㄐㄓㄑㄆㄏㄇㄅㄗㄓㄌㄧㄍㄏㄍㄈㄇㄙㄏㄆㄘㄈㄓㄙㄋㄔㄌㄆㄅㄑㄙㄋㄐㄙㄓㄕㄌㄒㄐㄈㄆㄇㄊㄧㄐㄩㄍㄅㄒㄌㄌㄉㄌㄒㄆㄗㄐㄧㄆㄐㄧㄏㄏㄗㄔㄧㄨㄏㄐㄧㄌㄙㄐㄦㄒㄈㄙㄑㄓㄧㄨㄒㄎㄓㄐㄌㄌㄢㄉㄊㄇㄌㄧㄇㄑㄐㄆㄨㄒㄒㄏㄒㄙㄎㄊㄑㄐㄦㄓㄖㄆㄒㄒㄓㄍㄏㄇㄏㄨㄑㄆㄨㄑㄌㄧㄐㄐㄑㄐㄐㄓㄕㄓㄘㄈㄏㄐㄌㄔㄏㄏㄋㄒㄐㄌㄑㄨㄓㄐㄏㄅㄇㄓㄧㄒㄅㄉㄏㄏㄧㄆㄧㄌㄏㄌㄏㄌㄍㄈㄨㄌㄔㄈㄧㄩㄊㄌㄏㄐㄐㄔㄐㄇㄙㄔㄆㄒㄕㄊㄎㄆㄋㄏㄐㄒㄕㄋㄊㄩㄒㄒㄊㄜㄙㄊㄐㄘㄊㄌㄕㄙㄌㄕㄊㄉㄌㄌㄌㄨㄨㄩㄏㄉㄏㄖㄐㄓㄙㄈㄍㄒㄕㄕㄧㄔㄓㄧㄎㄨㄏㄊㄉㄏㄨㄐㄕㄌㄏㄊㄓㄉㄑㄉㄐㄗㄒㄒㄑㄍㄍㄧㄌㄊㄓㄆㄏㄔㄕㄑㄈㄓㄌㄋㄐㄊㄘㄌㄓㄆㄈㄙㄊㄆㄉㄩㄋㄩㄌㄍㄇㄐㄌㄌㄧㄘㄑㄏㄩㄋㄕㄅㄔㄏㄩㄌㄏㄑㄧㄑㄊㄇㄓㄧㄅㄅㄩㄨㄖㄈㄑㄩㄎㄐㄕㄩㄙㄌㄗㄉㄧㄐㄇㄆㄒㄩㄩㄕㄕㄖㄏㄓㄐㄋㄩㄑㄊㄑㄉㄈㄓㄅㄨㄨㄉㄨㄨㄖㄒㄘㄨㄏㄍㄧㄏㄒㄇㄎㄇㄧㄧㄧㄏㄇㄕㄇㄗㄏㄋㄍㄔㄜㄆㄇㄌㄑㄑㄇㄊㄘㄨㄘㄊㄇㄏㄇㄒㄐㄆㄐㄐㄏㄈㄒㄧㄧㄓㄕㄐㄔㄏㄊㄩㄅㄇㄕㄊㄕㄩㄐㄉㄊㄐㄐㄑㄧㄊㄌㄏㄩㄋㄅㄧㄑㄓㄌㄔㄒㄔㄋㄗㄨㄕㄇㄧㄌㄎㄈㄐㄒㄌㄨㄍㄅㄧㄆㄐㄧㄊㄩㄙㄩㄌㄧㄇㄓㄔㄎㄊㄉㄨㄌㄍㄙㄇㄓㄕㄧㄌㄇㄆㄨㄌㄗㄨㄒㄨㄑㄗㄕㄙㄞㄑㄙㄩㄒㄧㄖㄏㄙㄙㄋㄊㄕㄖㄞㄆㄔㄔㄆㄨㄘㄇㄍㄉㄏㄏㄒㄗㄉㄓㄒㄈㄐㄏㄍㄗㄊㄊㄙㄅㄐㄏㄍㄧㄍㄌㄓㄧㄕㄇㄧㄔㄌㄌㄌㄧㄅㄊㄩㄒㄏㄅㄅㄓㄐㄎㄕㄕㄉㄇㄠㄌㄏㄏㄧㄔㄈㄩㄍㄇㄑㄩㄆㄐㄧㄔㄑㄒㄐㄌㄌㄌㄐㄍㄘㄌㄓㄍㄑㄌㄧㄘㄐㄘㄔㄊㄡㄊㄧㄒㄇㄊㄇㄕㄏㄌㄌㄨㄔㄍㄈㄒㄧㄇㄗㄇㄎㄌㄆㄕㄓㄓㄔㄒㄏㄏㄐㄧㄕㄌㄘㄊㄧㄐㄘㄧㄏㄒㄕㄍㄧㄒㄗㄎㄒㄌㄓㄨㄆㄩㄐㄆㄉㄏㄐㄨㄆㄐㄆㄨㄙㄑㄑㄒㄌㄒㄒㄉㄏㄇㄖㄙㄌㄓㄘㄧㄓㄨㄕㄊㄔㄒㄎㄧㄕㄊㄓㄙㄏㄅㄕㄔㄔㄕㄊㄆㄌㄨㄙㄙㄔㄐㄔㄏㄐㄌㄔㄍㄘㄏㄙㄕㄆㄏㄩㄌㄏㄈㄏㄏㄒㄐㄕㄒㄩㄌㄌㄋㄩㄌㄇㄗㄉㄏㄗㄒㄩㄌㄕㄒㄌㄨㄗㄩㄏㄘㄌㄉㄧㄠㄏㄓㄔㄇㄉㄉㄧㄙㄆㄐㄊㄑㄐㄓㄌㄋㄍㄐㄈㄙㄐㄙㄏㄔㄊㄙㄉㄙㄓㄌㄅㄌㄇㄕㄕㄇㄋㄧㄧㄇㄐㄑㄅㄐㄏㄖㄘㄨㄊㄧㄧㄉㄘㄏㄑㄌㄐㄞㄆㄓㄨㄅㄍㄑㄧㄅㄎㄈㄘㄇㄐㄨㄌㄗㄌㄌㄧㄧㄌㄙㄓㄧㄉㄨㄏㄒㄆㄕㄅㄔㄇㄌㄐㄆㄙㄔㄍㄅㄏㄒㄌㄑㄏㄧㄖㄌㄐㄒㄧㄙㄨㄒㄏㄒㄓㄌㄌㄉㄈㄏㄌㄕㄌㄧㄇㄐㄌㄐㄧㄈㄌㄧㄐㄩㄔㄉㄖㄐㄌㄈㄕㄩㄓㄈㄕㄌㄌㄘㄑㄩㄑㄈㄍㄐㄧㄏㄧㄙㄗㄌㄧㄌㄇㄕㄊㄉㄐㄔㄧㄏㄅㄓㄌㄌㄋㄨㄌㄒㄒㄧㄍㄧㄩㄏㄅㄇㄍㄉㄏㄒㄒㄏㄏㄌㄗㄓㄐㄓㄒㄔㄓㄗㄗㄘㄧㄑㄓㄈㄋㄐㄨㄆㄧㄌㄔㄆㄎㄆㄧㄎㄆㄇㄔㄌㄑㄎㄉㄍㄒㄓㄍㄍㄨㄑㄅㄉㄒㄓㄓㄎㄓㄈㄅㄒㄒㄌㄓㄒㄐㄊㄆㄐㄆㄊㄊㄅㄧㄊㄕㄓㄓㄉㄨㄕㄌㄔㄏㄓㄏㄕㄌㄊㄐㄒㄏㄑㄌㄏㄧㄒㄒㄒㄧㄨㄓㄧㄕㄨㄊㄇㄗㄎㄏㄌㄒㄓㄒㄓㄆㄧㄏㄍㄔㄏㄎㄐㄈㄕㄧㄏ烪ㄊㄐㄖㄌㄒㄈㄐㄒㄆㄊㄓㄊㄨㄏㄆㄌㄧㄒㄈㄔㄖㄏㄒㄕㄏㄒㄎㄐㄒㄒㄧㄏㄓㄐㄉㄒㄐㄨㄧㄌㄏㄧㄏㄇㄐㄊㄅㄈㄌㄎㄏㄊㄒㄘㄨㄏㄔㄈㄨㄐㄘㄈㄆㄑㄖㄒㄑㄒㄔㄧㄧㄧㄐㄩㄍㄖㄆㄒㄍㄕㄔㄕㄒㄋㄍㄨㄔㄏㄎㄓㄉㄒㄏㄈㄌㄒㄒㄏㄐㄐㄅㄧㄓㄨㄊㄕㄒㄋㄋㄔㄧㄐㄐㄩㄇㄕㄨㄓㄐㄑㄖㄇㄏㄒㄓㄨㄈㄑㄙㄧㄌㄓㄐㄗㄍㄅㄏㄩㄋㄕㄌㄅㄍㄊㄊㄔㄕㄣㄅㄏㄒㄒㄨㄒㄩㄏㄏㄒㄩㄒㄋㄕㄑㄧㄒㄇㄌㄧㄨㄖㄍㄧㄑㄌㄒㄅㄅㄘㄌㄐㄕㄧㄌㄆㄙㄧㄊㄐㄗㄩㄏㄧㄓㄠㄨㄌㄏㄡㄖㄐㄇㄎㄕㄘㄗㄐㄒㄒㄒㄧㄒㄔㄏㄔㄧㄊㄖㄧㄒㄑㄐㄉㄉㄕㄐㄈㄙㄌㄩㄌㄊㄕㄈㄈㄧㄒㄌㄇㄊㄧㄐㄇㄐㄐㄧㄩㄧㄒㄌㄊㄗㄘㄙㄒㄑㄗㄌㄏㄓㄒㄌㄨㄧㄒㄓㄏㄉㄋㄌㄖㄒㄏㄒㄐㄔㄉㄧㄏㄌㄅㄖㄌㄇㄅㄖㄌㄌㄠㄒㄎㄕㄌㄌㄌㄐㄌㄧㄒㄒㄌㄧㄘㄖㄩㄌㄘㄐㄔㄍㄐㄔㄇㄊㄌㄓㄌㄌㄘㄩㄓㄓㄆㄓㄆㄔㄩㄞㄨㄏㄐㄐㄈㄧㄅㄉㄧㄧㄗㄕㄦㄆㄔㄎㄗㄉㄑㄩㄑㄆㄅㄆㄔㄐㄆㄉㄔㄩㄓㄅㄉㄅㄅㄔㄧㄧㄉㄧㄔㄋㄋㄆㄐㄇㄊㄇㄌㄖㄇㄈㄇㄇㄍㄨㄧㄍㄅㄙㄐㄍㄧㄍㄕㄇㄉㄑㄑㄑㄗㄊㄒㄇㄎㄑㄨㄍㄒㄌㄌㄆㄐㄍㄓㄅㄑㄔㄉㄐㄐㄐㄈㄆㄎㄐㄎㄔㄒㄅㄌㄐㄇㄙㄨㄇㄉㄊㄑㄐㄒㄌㄉㄌㄆㄆㄅㄒㄔㄨㄎㄔㄑㄑㄅㄈㄑㄐㄔㄓㄢㄍㄓㄍㄇㄧㄎㄅㄏㄧㄧㄏㄓㄩㄎㄋㄉㄎㄓㄇㄅㄆㄐㄧㄕㄆㄒㄊㄏㄌㄈㄆㄋㄧㄧㄍㄒㄐㄉㄅㄎㄒㄋㄏㄏㄐㄏㄓㄐㄒㄕㄊㄖㄕㄊㄌㄉㄒㄕㄎㄓㄩㄙㄩㄅㄇㄒㄐㄌㄒㄧㄙㄌㄅㄓㄧㄕㄌㄏㄒㄐㄆㄈㄒㄅㄑㄋㄅㄧㄌㄌㄐㄑㄎㄧㄍㄗㄇㄔㄧㄓㄓㄧㄇㄘㄘㄕㄌㄉㄌㄏㄗㄍㄨㄈㄨㄩㄒㄓㄇㄨㄔㄒㄊㄧㄋㄒㄐㄏㄅㄧㄧㄇㄔㄧㄙㄅㄇㄏㄩㄙㄇㄩㄉㄩㄕㄏㄑㄧㄓㄘㄏㄇㄐㄐㄇㄓㄔㄠㄠㄏㄘㄅㄐㄅㄅㄏㄆㄌㄒㄊㄧㄌㄕㄒㄕㄉㄐㄍㄐㄉㄏㄎㄒㄒㄊㄒㄒㄋㄅㄏㄋㄇㄌㄋㄍㄕㄌㄊㄒㄇㄖㄏㄋㄌㄒㄑㄐㄒㄇㄗㄌㄌㄩㄙㄨㄑㄍㄉㄌㄅㄐㄏㄉㄔㄍㄐㄩㄑㄩㄧㄇㄏㄨㄈㄨㄐㄧㄅㄅㄅㄩㄐㄇㄐㄨㄐㄇㄉㄆㄨㄏㄒㄑㄌㄉㄧㄢㄆㄉㄈㄒㄒㄅㄘㄍㄐㄕㄆㄘㄎㄖㄕㄕㄧㄗㄐㄇㄕㄌㄅㄓㄓㄐㄈㄌㄐㄐㄐㄌㄍㄒㄓㄍㄧㄒㄧㄒㄌㄙㄓㄑㄧㄒㄅㄦㄒㄧㄒㄏㄍㄔㄒㄅㄆㄌㄉㄧㄏㄨㄜㄔㄉㄨㄨㄔㄐㄇㄅㄊㄒㄔㄏㄒㄧㄑㄒㄌㄌㄒㄈㄌㄧㄒㄌㄌㄐㄌㄙㄙㄈㄨㄉㄆㄓㄙㄇㄩㄐㄔㄌㄇㄕㄨㄊㄔㄗㄅㄔㄏㄑㄜㄎㄔㄑㄅㄨㄌㄘㄍㄧㄉㄅㄌㄑㄆㄆㄑㄓㄑㄈㄐㄑㄉㄐㄏㄩㄇㄇㄔㄒㄊㄒㄉㄖㄇㄐㄨㄖㄏㄒㄔㄐㄓㄔㄌㄑㄒㄉㄩㄧㄋㄏㄧㄩㄏㄖㄙㄌㄕㄖㄙㄧㄨㄨㄓㄐㄧㄇㄊㄌㄊㄌㄌㄍㄊㄑㄘㄐㄓㄧㄞㄅㄕㄔㄎㄓㄘㄐㄧㄘㄘㄑㄌㄐㄙㄑㄒㄠㄌㄇㄓㄧㄧㄧㄨㄌㄨㄉㄒㄗㄒㄑㄉㄌㄌㄑㄙㄏㄍㄆㄐㄈㄐㄌㄐㄏㄐㄞㄅㄘㄑㄗㄉㄐㄍㄊㄏㄏㄙㄙㄊㄔㄩㄐㄌㄅㄕㄨㄗㄌㄒㄗㄒㄖㄨㄍㄌㄉㄌㄓㄖㄌㄗㄑㄊㄍㄙㄌㄌㄌㄌㄗㄌㄧㄇㄒㄑㄍㄉㄗㄏㄍㄅㄉㄅㄏㄓㄆㄅㄖㄌㄨ瓧ㄒㄑㄅㄆㄈㄉㄨㄡ瓰瓱ㄨㄏㄌㄧㄆㄘㄅㄐㄔㄔ瓼ㄉㄇㄅㄓㄆㄅㄓㄓ甅ㄘㄧㄑㄒㄌㄉㄡㄇㄓㄅㄌㄗㄨㄆㄉㄨㄧㄧㄍㄉㄕㄊㄊㄏㄔㄕㄑㄕㄔㄔㄖㄕㄙㄕㄩㄕㄌㄈㄩㄅㄈㄋㄊㄧㄐㄕㄓㄉㄈㄋㄉㄆㄊㄏㄊㄓㄗㄇㄅㄅㄌㄒㄌㄔㄇㄩㄈㄈㄍㄊㄐㄐㄑㄨㄈㄊㄇㄉㄆㄐㄨㄉㄋㄌㄅㄓㄔㄇㄇㄘㄊㄍㄅㄉㄓㄌㄑㄌㄆㄧㄈㄏㄕㄩㄇㄐㄧㄌㄕㄉㄔㄏㄉㄓㄐㄨㄐㄔㄔㄊㄌㄐㄔㄌㄉㄊㄌㄐㄐㄔㄆㄉㄉㄆㄐㄉㄕㄕㄓㄧㄋㄋㄉㄅㄐㄌㄍㄍㄐㄓㄒㄕㄒㄋㄌㄧㄔㄧㄅㄐㄐㄑㄒㄘㄅㄧㄌㄗㄔㄈㄓㄆㄆㄍㄎㄘㄒㄓㄉㄓㄈㄓㄊㄐㄐㄈㄐㄕㄐㄒㄓㄅㄋㄓㄩㄐㄑㄊㄊㄧㄐㄨㄏㄊㄧㄔㄓㄏㄧㄇㄉㄐㄒㄊㄊㄇㄆㄒㄙㄈㄌㄓㄘㄉㄨㄕㄌㄕㄏㄒㄧㄅㄓㄍㄊㄈㄇㄌㄔㄐㄊㄢㄔㄅㄅㄇㄍㄉㄜㄨㄩㄘㄧㄓㄘㄉㄕㄓㄔㄩㄏㄈㄌㄧㄔㄊㄩㄍㄨㄏㄎㄐㄧㄧㄌㄙㄐㄔㄒㄍㄧㄨㄐㄔㄅㄏㄌㄔㄕㄋㄉㄉㄅㄊㄓㄅㄕㄘㄌㄧㄗㄔㄓㄓㄙㄙㄑㄉㄌㄌㄇㄑㄧㄧㄏㄈㄌㄌㄑㄌㄌㄒㄈㄉㄧㄏㄞㄅㄒㄍㄍㄋㄩㄨㄧㄩㄆㄌㄌㄕㄉㄌㄉㄌㄌㄅㄐㄔㄧㄒㄐㄓㄇㄌㄏㄌㄐㄉㄒㄧㄧㄑㄩㄊㄉㄌㄌㄌㄅㄅㄍㄅㄈㄉㄈㄅㄅㄅㄐㄗㄗㄇㄉㄆㄐㄏㄍㄘㄌㄍㄇㄐㄐㄆㄍㄞㄜㄏㄏㄅㄨㄔㄑㄒㄞㄒㄏㄏㄏㄗㄘㄏㄒㄧㄆㄏㄐㄞㄒㄏㄌㄆㄏㄐㄆㄍㄆㄓㄐㄑㄘㄑㄓㄍㄐㄐㄓㄓㄍㄓㄉㄇㄑㄧㄩㄅㄓㄓㄆㄏㄧㄏㄧㄅㄨㄏㄤㄓㄧㄐㄏㄩㄎㄈㄍㄉㄆㄈㄑㄕㄉㄌㄓㄇㄌㄐㄒㄐㄆㄍㄢㄌㄒㄓㄉㄢㄍㄌㄇㄉㄍㄒㄇㄨㄓㄑㄩㄊㄒㄉㄒㄒㄆㄈㄉㄇㄇㄕㄕㄩㄇㄆㄈㄇㄉㄇㄇㄎㄒㄎㄕㄧㄓㄧㄕㄏㄉㄓㄎㄐㄕㄧㄕㄇㄇㄓㄓㄓㄇㄕㄩㄉㄋㄗㄗㄔㄓㄒㄅㄇㄌㄙㄊㄇㄉㄉㄋㄇㄒㄔㄎㄐㄇㄓㄊㄧㄧㄇㄓㄇㄓㄓㄇㄙㄕㄏㄏㄉㄔㄘㄐㄜㄇㄒㄒㄎㄌㄐㄕㄊㄍㄨㄌㄕㄑㄌㄧㄐㄓㄌㄌㄙㄐㄕㄙㄉㄅㄆㄇㄏㄋㄌㄧㄐㄘㄓㄩㄏㄇㄒㄒㄏㄍㄗㄔㄐㄇㄉㄏㄒㄊㄎㄍㄖㄇㄒㄈㄨㄇㄔㄎㄇㄨㄎㄉㄔㄎㄙㄒㄑㄇㄇㄇㄈㄗㄓㄧㄉㄎㄇㄕㄘㄌㄔㄇㄆㄔㄍㄇㄨㄖㄆㄒㄑㄆㄓㄉㄕㄕㄌㄔㄒㄎㄧㄒㄊㄇㄌㄍㄐㄧㄞㄏㄓㄐㄍㄓㄑㄇㄔㄙㄋㄒㄧㄏㄇㄇㄆㄇㄌㄎㄐㄒㄇㄏㄌㄇㄌㄍㄇㄒㄔㄊㄎㄓㄇㄐㄐㄩㄕㄗㄐㄕㄧㄕㄓㄏㄕㄧㄐㄓㄐㄘㄉㄞㄐㄗㄩㄅㄕㄉㄑㄐㄗㄍㄨㄓㄎㄍㄒㄈㄎㄉㄇㄕㄉㄐㄌㄈㄇㄜㄏㄎㄓㄑㄎㄐㄅㄜㄧㄆㄓㄧㄙㄓㄔㄉㄨㄧㄐㄈㄈㄇㄓㄐㄩㄎㄊㄊㄉㄓㄓㄜㄈㄇㄓㄌㄅㄋㄆㄆㄌㄆㄌㄆㄅㄆㄕㄗㄞㄌㄌㄊㄩㄌㄎㄔㄎㄑㄓㄎㄍㄜㄋㄑㄌㄏㄞㄍㄧㄒㄧㄉㄆㄒㄌㄏㄕㄒㄑㄑㄨㄑㄧㄎㄒㄑㄔㄌㄏㄩㄒㄒㄇㄌㄩㄔㄔㄨㄌㄧㄇㄑㄧㄕㄎㄩㄔㄏㄌㄔㄐㄋㄙㄓㄎㄆㄧㄓㄎㄔㄑㄗㄑㄌㄐㄅㄉㄏㄉㄐㄏㄌㄞㄙㄑㄌㄅㄧㄉㄨㄑㄌㄨㄉㄋㄅㄑㄔㄖㄧㄉㄉㄓㄊㄐㄧㄅㄎㄅㄨㄕㄓㄉㄒㄉㄊㄋㄆㄐㄉㄊㄔㄊㄑㄉㄈㄒㄑㄑㄇㄍㄋㄙㄜㄘㄌㄙㄊㄅㄏㄆㄨㄙㄌㄘㄊㄒㄒㄌㄆㄨㄩㄉㄓㄎㄌㄓㄧㄍㄓㄔㄑㄠㄆㄌㄌㄎㄔㄔㄧㄌㄅㄑㄇㄑㄘㄗㄑㄔㄌㄐㄕㄌㄑㄗㄉㄐㄒㄌㄉㄊㄏㄆㄗㄑㄉㄌㄐㄐㄒㄓㄑㄉㄐㄩㄓㄏㄎㄗㄌㄐㄔㄧㄑㄉㄧㄐㄆㄆㄩㄆㄜㄞㄎㄐㄩㄖㄇㄆㄘㄅㄧㄇㄘㄒㄎㄌㄌㄓㄌㄌㄈㄑㄆㄧㄌㄌㄌㄇㄅㄕㄍㄌㄘㄧㄕㄕㄌㄖㄕㄩㄙㄑㄊㄇㄒㄧㄒㄑㄑㄓㄅㄉㄓㄖㄧㄕㄧㄓㄊㄈㄈㄇㄗㄓㄙㄇㄗㄑㄏㄓㄕㄙㄘㄔㄇㄌㄩㄒㄨㄊㄆㄓㄍㄒㄓㄐㄍㄓㄍㄕㄐㄕㄍㄎㄉㄉㄏㄊㄑㄍㄍㄗㄌㄌㄅㄐㄉㄓㄌㄔㄅㄓㄏㄧㄒㄧㄗㄏㄓㄈㄩㄨㄒㄧㄓㄧㄇㄙㄉㄅㄓㄓㄩㄐㄍㄊㄙㄇㄊㄈㄒㄑㄩㄒㄐㄙㄔㄉㄍㄙㄌㄋㄇㄉㄌㄖㄩㄊㄗㄌㄖㄩㄩㄌㄒㄑㄏㄊㄒㄙㄖㄊㄗㄔㄍㄧㄒㄅㄋㄑㄑㄓㄈㄏㄩㄎㄇㄓㄐㄅㄓㄩㄇㄎㄅㄆㄋㄌㄧㄗㄆㄅㄌㄇㄔㄋㄑㄧㄗㄓㄓㄕㄐㄗㄏㄐㄔㄊㄓㄏㄏㄧㄗㄓㄐㄖㄉㄧㄓㄏㄋㄈㄒㄍㄌㄈㄒㄕㄌㄎㄍㄐㄊㄔㄊㄕㄕㄧㄌㄌㄍㄗㄖㄓㄅㄅㄐㄓㄓㄎㄌㄆㄎㄅㄔㄗㄩㄙㄌㄒㄧㄒㄅㄐㄈㄆㄋㄐㄓㄗㄒㄔㄉㄨㄒㄗㄩㄐㄒㄓㄓㄉㄐㄐㄍㄍㄍㄖㄙㄖㄐㄎㄇㄘㄇㄓㄐㄌㄙㄐㄧㄨㄑㄙㄏㄧㄏㄑㄐㄙㄒㄆㄐㄓㄊㄗㄌㄙㄋㄙㄏㄖㄋㄩㄆㄐㄊㄨㄔㄏㄎㄌㄅㄙㄖㄓㄌㄘㄒㄨㄐㄑㄒㄑㄎㄩㄕㄐㄧㄔㄓㄊㄌㄑㄓㄧㄅㄅㄧㄅㄨㄓㄐㄑㄉㄨㄍㄧㄓㄔㄧㄊㄐㄔㄐㄒㄔㄎㄘㄨㄉㄎㄎㄓㄒㄙㄍㄎㄉㄓㄧㄨㄨㄧㄩㄐㄑㄧㄧㄊㄔㄩㄊㄉㄐㄌㄒㄨㄎㄔㄓㄎㄎㄌㄔㄘㄌㄗㄘㄑㄑㄉㄗㄌㄑㄌㄔㄕㄈㄑㄔㄏㄑㄏㄕㄈㄕㄇㄑㄓㄓㄌㄌㄅㄐㄐㄓㄅㄙㄐㄏㄊㄙㄐㄉㄧㄕㄐㄑㄐㄆㄉㄌㄓㄘㄉㄘㄨㄐㄎㄐㄓㄓㄌㄆㄩㄔㄍㄇㄓㄨㄉㄐㄐㄅㄙㄐㄑㄓㄙㄧㄓㄩㄏㄏㄒㄘㄅㄅㄐㄧㄉㄕㄕㄉㄉㄓㄋㄔㄍㄌㄑㄇㄅㄊㄙㄈㄘㄅㄈㄉㄗㄉㄌㄗㄋㄈㄍㄈㄐㄍㄈㄕㄇㄆㄊㄐㄑㄌㄇㄅㄌㄍㄑㄔㄧㄧㄒㄅㄑㄎㄉㄒㄐㄑㄙㄖㄈㄎㄓㄊㄐㄉㄏㄘㄓㄎㄌㄅㄕㄉㄓㄘㄈㄩㄊㄆㄌㄌㄐㄍㄐㄏㄊㄒㄓㄔㄙㄕㄓㄗㄒㄕㄊㄘㄧㄍㄎㄍㄔㄎㄍㄩㄡㄑㄒㄐㄆㄌㄗㄅㄅㄅㄍㄊㄍㄩㄐㄉㄍㄔㄓㄑㄕㄓㄌㄅㄐㄌㄙㄐㄈㄓㄍㄎㄑㄑㄐㄔㄍㄩㄘㄗㄅㄗㄑㄊㄌㄉㄒㄖㄐㄒㄅㄙㄒㄒㄆㄓㄒㄏㄧㄓㄩㄔㄌㄨㄉㄕㄐㄐㄏㄒㄇㄈㄔㄓㄆㄈㄓㄏㄑㄏㄑㄇㄑㄍㄎㄕㄌㄩㄏㄊㄩㄔㄍㄈㄖㄓㄍㄋㄑㄒㄘㄌㄆㄉㄌㄅㄓㄔㄕㄔㄓㄑㄌㄌㄐㄅㄌㄏㄅㄉㄘㄧㄆㄘㄓㄆㄆㄉㄩㄇㄊㄗㄕㄍㄧㄏㄔㄎㄘㄆㄗㄐㄍㄙㄌㄘㄌㄋㄙㄘㄉㄙㄌㄉㄓㄒㄅㄇㄕㄉㄌㄉㄉㄈㄐㄇㄎㄉㄐㄉㄏㄙㄌㄗㄒㄌㄕㄗㄑㄆㄑㄆㄍㄐㄌㄌㄧㄅㄉㄙㄓㄍㄑㄌㄅㄓㄌㄕㄌㄎㄩㄩㄏㄓㄊㄊㄋㄔㄐㄧㄑㄊㄓㄓㄈㄙㄓㄑㄓㄊㄌㄌㄐㄊㄧㄩㄌㄌㄑㄌㄌㄑㄩㄓㄑㄌㄅㄉㄗㄌㄙㄌㄧㄩㄓㄩㄇㄉㄈㄕㄓㄕㄋㄏㄌㄒㄗㄋㄘㄓㄑㄓㄅㄅㄨㄕㄎㄖㄈㄅㄘㄧㄓㄇㄊㄏㄅㄌㄍㄐㄆㄇㄘㄓㄓㄔㄙㄊㄌㄒㄙㄏㄊㄗㄘㄩㄓㄌㄓㄅㄌㄈㄦㄑㄏㄌㄒㄈㄌㄘㄐㄌㄩㄌㄐㄑㄘㄅㄓㄌㄗㄐㄍㄏㄙㄙㄊㄅㄖㄇㄏㄒㄗㄏㄐㄗㄘㄌㄒㄈㄋㄅㄍㄒㄍㄊㄑㄐㄘㄓㄊㄇㄙㄈㄗㄎㄐㄇㄙㄙㄋㄒㄌㄐㄎㄅㄏㄕㄗㄒㄋㄊㄋㄌㄗㄉㄋㄊㄌㄇㄙㄐㄒㄍㄓㄐㄧㄐㄔㄓㄒㄩㄏㄩㄏㄨㄖㄨㄨㄑㄋㄗㄊㄋㄈㄐㄕㄔㄆㄓㄕㄏㄓㄐㄈㄩㄖㄉㄐㄙㄈㄙㄘㄐㄗㄅㄐㄈㄓㄑㄗㄔㄏㄗㄌㄒㄈㄒㄕㄅㄓㄑㄌㄓㄕㄍㄧㄈㄊㄓㄉㄔㄕㄓㄒㄗㄐㄅㄑㄇㄕㄗㄎㄐㄖㄏㄒㄐㄓㄔㄍㄅㄐㄎㄏㄘㄏㄍㄊㄐㄎㄐㄑㄍㄌㄒㄅㄒㄈㄍㄉㄖㄊㄧㄌㄒㄐㄒㄍㄉㄊㄙㄐㄒㄏㄐㄓㄐㄐㄔㄇㄓㄌㄔㄑㄕㄅㄊㄒㄏㄑㄍㄒㄊㄊㄒㄏㄒㄈㄊㄙㄉㄎㄈㄐㄏㄓㄧㄐㄈㄐㄒㄖㄗㄔㄉㄌㄌㄌㄔㄑㄕㄑㄑㄓㄑㄨㄑㄒㄕㄨㄑㄊㄨㄍㄨㄅㄓㄘㄍㄘㄌㄌㄑㄓㄅㄔㄌㄇㄑㄑㄊㄗㄍㄗㄒㄗㄒㄌㄐㄈㄖㄇㄩㄗㄈㄌㄒㄧㄕㄑㄒㄒㄐㄎㄒㄖㄇㄐㄉㄔㄉㄇㄇㄩㄒㄅㄙㄑㄅㄏㄍㄘㄇㄨㄈㄨㄊㄍㄇㄒㄌㄗㄅㄩㄧㄊㄍㄓㄩㄔㄔㄉㄒㄩㄗㄒㄕㄨㄍㄒㄧㄐㄧㄓㄋㄅㄍㄆㄓㄐㄘㄑㄕㄩㄒㄘㄒㄖㄊㄈㄩㄔㄍㄖㄏㄗㄊㄒㄙㄓㄗㄊㄏㄘㄅㄈㄘㄌㄙㄧㄒㄗㄌㄐㄑㄇㄓㄌㄇㄆㄌㄇㄒㄗㄐㄕㄙㄈㄌㄅㄧㄙㄇㄧㄑㄏㄒㄐㄕㄒㄖㄒㄙㄑㄗㄗㄓㄕㄙㄌㄩㄈㄌㄔㄗㄐㄖㄔㄖㄒㄏㄏㄗㄒㄑㄩㄉㄕㄏㄒㄙㄐㄐㄏㄗㄘㄒㄐㄅㄉㄧㄋㄙㄧㄕㄒㄐㄅㄑㄌㄆㄒㄗㄑㄆㄧㄇㄌㄒㄗㄎㄧㄒㄌㄒㄔㄐㄌㄔㄧㄘㄖㄒㄗㄗㄌㄌㄉㄌㄌㄌㄙㄐㄩㄏㄓㄒㄏㄩㄐㄨㄎㄐㄖㄨㄩㄏㄔㄆㄕㄍㄋㄖㄗㄌㄈㄓㄨㄈㄓㄓㄋㄕㄒㄍㄒㄈㄌㄗㄕㄒㄓㄓㄓㄅㄈㄔㄕㄧㄐㄉㄅㄖㄐㄎㄖㄉㄏㄏㄍㄒㄐㄌㄐㄐㄊㄍㄒㄐㄒㄒㄙㄊㄐㄊㄐㄒㄌㄧㄒㄑㄈㄔㄕㄍㄕㄨㄇㄕㄅㄔㄊㄌㄑㄗㄓㄨㄌㄓㄗㄎㄒㄐㄇㄌㄊㄇㄐㄩㄏㄙㄉㄉㄅㄒㄍㄓㄏㄉㄌㄅㄇㄩㄐㄈㄖㄓㄈㄘㄍㄔㄌㄧㄐㄅㄆㄇㄌㄧㄙㄇㄙㄒㄌㄕㄗㄐㄑㄑㄏㄐㄗㄈㄒㄍㄈㄑㄈㄑㄅㄆㄒㄓㄍㄧㄧㄑㄒㄍㄗㄊㄔㄑㄨㄧㄌㄊㄌㄍㄨㄨㄍㄨㄏㄌㄌㄈㄕㄈㄍㄓㄐㄇㄍㄇㄍㄅㄍㄊㄐㄈㄕㄧㄓㄗㄍㄓㄩㄓㄢㄈㄌㄕㄙㄆㄇㄌㄅㄈㄌㄔㄨㄅㄐㄗㄔㄌㄐㄐㄇㄓㄌㄆㄐㄐㄌㄧㄇㄑㄉㄇㄧㄧㄧㄈㄅㄍㄧㄍㄑㄗㄍㄌㄧㄓㄉㄒㄑㄧㄒㄖㄑㄑㄑㄏㄙㄒㄧㄧㄑㄑㄩㄍㄐㄊㄩㄒㄈㄕㄈㄕㄌㄌㄍㄋㄑㄔㄩㄍㄧㄔㄨㄈㄏㄔㄔㄘㄈㄒㄅㄧㄌㄧㄆㄌㄌㄓㄑㄒㄒㄒㄒㄒㄎㄑㄏㄏㄒㄕㄏㄐㄉㄘㄈㄉㄕㄔㄓㄐㄒㄔㄆㄗㄨㄏㄏㄏㄏㄏㄠㄆㄧㄌㄏㄠㄌㄆㄑㄠㄈㄧㄏㄒㄉㄧㄌㄌㄎㄇㄓㄑㄍㄍㄍㄉㄉㄦㄕㄖㄋㄋㄉㄌㄊㄗㄍㄔㄏㄩㄅㄆㄧㄙㄑㄐㄐㄏㄔㄌㄌㄐㄊㄡㄌㄋㄐㄆㄓㄌㄐㄌㄏㄧㄇㄏㄦㄧㄉㄧㄉㄙㄑㄩㄔㄉㄉㄏㄍㄓㄆㄋㄉㄓㄔㄌㄓㄧㄨㄌㄌㄓㄋㄊㄦㄧㄊㄍㄒㄌㄏㄕㄌㄆㄐㄐㄅㄉㄍㄨㄒㄆㄘㄉㄋㄊㄐㄘㄎㄌㄎㄘㄌㄨㄎㄌㄌㄘㄠㄕㄙㄊㄎㄋㄓㄉㄋㄑㄋㄊㄊㄌㄩㄩㄓㄙㄙㄧㄙㄙㄓㄓㄖㄧㄌㄐㄑㄎㄘㄍㄅㄏㄏㄔㄖㄒㄖㄓㄩㄉㄍㄖㄍㄔㄨㄔㄍㄓㄏㄈㄈㄈㄆㄆㄐㄈㄓㄧㄋㄤㄎㄖㄍㄩㄨㄧㄑㄆㄑㄒㄒㄈㄎㄐㄊㄕㄓㄓㄒㄕㄨㄓㄉㄉㄈㄅㄅㄑㄊㄅㄍㄊㄗㄈㄓㄋㄆㄗㄈㄆㄓㄒㄗㄆㄐㄕㄓㄅㄇㄑㄏㄎㄔㄧㄒㄧㄌㄉㄎㄌㄐㄋㄧㄆㄎㄧㄍㄏㄍㄉㄔㄐㄒㄒㄦㄢㄏㄆㄋㄗㄍㄔㄊㄓㄘㄇㄒㄘㄒㄇㄇㄐㄒㄋㄎㄙㄗㄑㄋㄇㄋㄌㄨㄅㄨㄨㄒㄐㄐㄧㄏㄘㄌㄕㄊㄇㄔㄕㄑㄉㄐㄘㄒㄒㄊㄆㄔㄋㄆㄉㄊㄋㄋㄆㄍㄌㄌㄌㄓㄘㄐㄌㄕㄆㄅㄌㄆㄌㄎㄔㄉㄊㄋㄐㄋㄌㄧㄧㄖㄕㄔㄈㄈㄐㄈㄑㄨㄉㄆㄍㄗㄉㄨㄇㄋㄓㄔㄘㄌㄡㄉㄢㄒㄋㄕㄕㄋㄩㄓㄖㄜㄙㄊㄧㄐㄨㄐㄩㄐㄉㄅㄔㄈㄒㄋㄇㄨㄊㄊㄅㄑㄌㄨㄕㄊㄙㄓㄍㄧㄅㄌㄐㄆㄒㄍㄌㄅㄡㄔㄌㄍㄆㄔㄅㄐㄈㄊㄇㄒㄓㄌㄐㄧㄌㄓㄒㄘㄌㄊㄆㄋㄔㄌㄘㄍㄒㄊㄈㄓㄐㄕㄏㄘㄖㄒㄙㄈㄧㄕㄓㄉㄎㄋㄊㄌㄅㄩㄐㄔㄧㄐㄌㄌㄙㄊㄍㄑㄘㄅㄒㄋㄨㄗㄒㄅㄒㄎㄌㄧㄌㄏㄗㄌㄑㄗㄌㄋㄗㄔㄑㄨㄍㄗㄌㄍㄗㄐㄋㄔㄐㄍㄔㄇㄋㄓㄓㄍㄐㄉㄓㄒㄊㄓㄐㄒㄩㄔㄧㄩㄔㄒㄒㄐㄩㄩㄒㄐㄐㄒㄕㄕㄕㄐㄕㄊㄕㄕㄊㄊㄆㄆㄍㄏㄊㄔㄕㄒㄨㄓㄉㄔㄕㄧㄈㄆㄊㄈㄅㄔㄏㄈㄅㄅㄌㄓㄐㄘㄌㄓㄗㄉㄅㄒㄍㄔㄒㄌㄑㄆㄒㄎㄈㄗㄈㄌㄕㄩㄌㄊㄩㄨㄅㄇㄋㄐㄏㄕㄎㄅㄇㄉㄉㄅㄔㄧㄙㄘㄘㄌㄉㄒㄧㄔㄉㄉㄑㄌㄧㄐㄐㄏㄇㄑㄌㄌㄔㄕㄍㄌㄐㄐㄙㄧㄈㄆㄧㄧㄘㄘㄧㄌㄊㄐㄞㄋㄊㄐㄐㄆㄨㄧㄔㄇㄇㄍㄑㄩㄩㄕㄒㄉㄏㄑㄇㄗㄏㄙㄓㄒㄅㄈㄊㄨㄨㄓㄑㄕㄨㄑㄖㄈㄎㄐㄌㄒㄐㄑㄑㄧㄈㄅㄖㄒㄐㄏㄏㄈㄨㄐㄍㄓㄩㄑㄠㄔㄇㄧㄈㄖㄏㄘㄧㄧㄅㄧㄑㄨㄌㄆㄜㄒㄔㄘㄓㄙㄊㄩㄖㄌㄊㄕㄉㄇㄑㄌㄩㄎㄇㄅㄅㄍㄇㄧㄧㄐㄆㄖㄎㄋㄋㄅㄅㄕㄒㄧㄒㄅㄏㄧㄓㄉㄐㄉㄋㄍㄏㄆㄇㄈㄕㄍㄅㄨㄈㄓㄇㄈㄐㄇㄇㄅㄘㄇㄗㄉㄔㄐㄐㄌㄘㄋㄩㄒㄧㄑㄍㄇㄌㄖㄧㄍㄑㄔㄔㄩㄏㄗㄌㄨㄐㄍㄘㄐㄘㄍㄍㄇㄔㄐㄐㄈㄩㄓㄗㄐㄏㄧㄔㄈㄖㄖㄔㄇㄊㄓㄑㄓㄒㄏㄈㄑㄍㄉㄐㄒㄔㄘㄐㄦㄢㄑㄔㄖㄐㄊㄏㄆㄌㄐㄌㄕㄓㄉㄐㄖㄅㄘㄑㄏㄐㄉㄗㄖㄏㄒㄌㄧㄒㄐㄙㄧㄇㄏㄓㄧㄉㄨㄌㄉㄈㄖㄧㄏㄅㄅㄩㄉㄊㄙㄙㄔㄔㄨㄅㄒㄍㄌㄆㄓㄇㄌㄓㄗㄊㄑㄕㄙㄔㄆㄐㄇㄇㄒㄐㄔㄕㄐㄧㄊㄧㄘㄍㄏㄧㄘㄐㄨㄙㄋㄕㄒㄌㄈㄜㄇㄨㄐㄋㄇㄎㄌㄌㄕㄨㄊㄒㄏㄧㄧㄧㄍㄔㄇㄇㄘㄨㄐㄉㄑㄉㄐㄗㄍㄌㄌㄐㄨㄐㄋㄎㄏㄆㄗㄍㄍㄈㄌㄔㄔㄙㄔㄓㄇㄘㄅㄌㄊㄅㄏㄅㄑㄐㄒㄑㄉㄐㄆㄉㄐㄑㄊㄍㄏㄍㄌㄈㄑㄢㄨㄅㄓㄧㄗㄐㄌㄊㄕㄊㄉㄏㄑㄏㄘㄊㄔㄅㄔㄏㄈㄌㄑㄇㄆㄨㄉㄕㄏㄧㄧㄊㄑㄨㄘㄋㄓㄊㄐㄊㄌㄅㄧㄆㄅㄆㄉㄧㄧㄧㄒㄙㄑㄎㄒㄨㄩㄩㄈㄌㄒㄒㄋㄘㄨㄔㄒㄩㄅㄇㄢㄜㄌㄧㄎㄎㄐㄇㄗㄗㄗㄅㄖㄒㄧㄢㄑㄐㄈㄌㄐㄆㄈㄏㄏㄏㄧㄊㄓㄗㄒㄖㄍㄑㄑㄇㄏㄕㄆㄍㄉㄓㄐㄨㄅㄨㄆㄐㄏㄗㄐㄉㄧㄐㄘㄑㄨㄓㄎㄊㄏㄒㄕㄑㄌㄗㄧㄩㄇㄩㄕㄉㄓㄍㄖㄒㄔㄎㄎㄏㄐㄌㄨㄆㄧㄙㄧㄕㄔㄕㄩㄓㄌㄖㄇㄌㄑㄙㄩㄌㄐㄒㄅㄔㄒㄊㄌㄏㄉㄑㄗㄆㄘㄩㄔㄩㄎㄆㄆㄆㄋㄕㄒㄈㄩㄓㄐㄐㄖㄘㄣㄇㄏㄙㄓㄇㄙㄒㄌㄒㄍㄌㄖㄨㄍㄘㄕㄊㄌㄖㄙㄒㄅㄧㄍㄅㄗㄍㄗㄊㄘㄆㄌㄉㄐㄌㄕㄌㄩㄌㄧㄇㄉㄊㄇㄊㄔㄆㄢㄌㄘㄒㄆㄑㄐㄔㄐㄨㄊㄘㄩㄧㄗㄌㄅㄌㄒㄅㄓㄌㄑㄇㄧㄌㄐㄆㄍㄏㄉㄙㄌㄕㄕㄉㄇㄒㄇㄅㄉㄘㄓㄕㄒㄨㄏㄠㄇㄌㄘㄓㄘㄆㄐㄇㄘㄋㄏㄐㄧㄐㄋㄕㄧㄍㄔㄏㄕㄎㄑㄇㄗㄗㄑㄉㄌㄌㄎㄞㄅㄌㄨㄐㄑㄕㄅㄇㄡㄔㄉㄒㄐㄖㄖㄌㄩㄑㄔㄏㄐㄇㄩㄅㄧㄑㄌㄖㄏㄜㄊㄈㄐㄗㄈㄖㄈㄎㄕㄖㄧㄒㄈㄐㄉㄨㄉㄙㄒㄒㄌㄨㄕㄑㄐㄩㄙㄌㄩㄒㄨㄐㄏㄙㄋㄌㄒㄩㄠㄒㄏㄅㄏㄞㄨㄏㄏㄐㄘㄒㄨㄇㄧㄌㄐㄘㄕㄑㄌㄎㄩㄉㄊㄊㄒㄅㄓㄙㄒㄈㄉㄒㄍㄒㄕㄐㄏㄏㄙㄒㄒㄧㄅㄙㄕㄒㄉㄆㄨㄋㄔㄇㄖㄆㄊㄐㄗㄔㄓㄦㄋㄧㄍㄘㄒㄑㄈㄐㄒㄎㄐㄅㄉㄇㄌㄐㄘㄇㄑㄑㄒㄌㄡㄒㄙㄌㄧㄒㄒㄌㄧㄌㄌㄐㄉㄓㄅㄊㄧㄇㄏㄅㄈㄙㄊㄊㄑㄑㄨㄌㄏㄡㄍㄩㄅㄌㄕㄔㄞㄌㄗㄒㄑㄌㄏㄊㄨㄖㄖㄑㄏㄌㄙㄊㄇㄩㄆㄩㄒㄐㄐㄒㄇㄑㄙㄐㄆㄋㄅㄖㄧㄒㄩㄐㄌㄌㄧㄑㄧㄌㄊㄏㄩㄌㄑㄧㄈㄇㄏㄎㄌㄐㄉㄇㄌㄌㄏㄈㄓㄨㄎㄓㄏㄌㄐㄇㄌㄏㄌㄐㄎㄌㄐㄙㄊㄌㄑㄒㄧㄌㄇㄅㄏㄏㄌㄋㄌㄙㄒㄑㄔㄏㄒㄘㄈㄒㄒㄌㄏㄩㄏㄐㄐㄍㄅㄧㄓㄓㄎㄅㄒㄕㄔㄑㄉㄐㄑㄉㄕㄒㄐㄓㄕㄩㄏㄗㄏㄏㄇㄍㄙㄒㄔㄕㄧㄇㄒㄈㄜㄅㄔㄑㄨㄨㄖㄅㄆㄩㄩㄐㄑㄊㄧㄑㄘㄩㄐㄏㄑㄑㄓㄧㄏㄇㄨㄈㄈㄏㄍㄗㄈㄖㄐㄈㄔㄉㄅㄒㄋㄉㄑㄧㄓㄆㄔㄧㄏㄏㄐㄌㄈㄖㄓㄍㄆㄆㄒㄓㄉㄅㄅㄍㄓㄑㄕㄊㄌㄍㄉㄍㄧㄌㄔㄑㄇㄍㄘㄏㄏㄇㄈㄧㄨㄌㄓㄧㄒㄎㄐㄌㄧㄆㄑㄏㄕㄧㄨㄇㄑㄑㄍㄑㄓㄇㄌㄓㄐㄋㄙㄑㄒㄐㄑㄕㄩㄐㄊㄔㄅㄜㄏㄕㄒㄈㄕㄕㄈㄒㄓㄨㄈㄌㄌㄅㄔㄩㄧㄐㄉㄧㄊㄉㄊㄏㄨㄓㄙㄈㄐㄇㄑㄑㄩㄐㄌㄇㄑㄙㄒㄌㄌㄉㄊㄊㄎㄏㄏㄩㄅㄈㄆㄨㄉㄧㄩㄙㄑㄑㄖㄋㄑㄨㄌㄍㄨㄉㄜㄅㄉㄨㄘㄧㄧㄍㄔㄉㄌㄎㄐㄒㄊㄇㄒㄇㄩㄐㄕㄒㄏㄧㄅㄖㄨㄈㄩㄇㄨㄈㄖㄒㄧㄑㄇㄒㄧㄕㄔㄊㄓㄗㄊㄈㄩㄎㄇㄌㄉㄏㄑㄉㄌㄨㄩㄑㄋㄌㄔㄖㄧㄐㄅㄌㄆㄙㄒㄘㄒㄩㄨㄌㄙㄅㄖㄖㄐㄨㄒㄏㄑㄧㄅㄏㄊㄧㄉㄋㄏㄏㄍㄇㄇㄧㄨㄧㄊㄓㄘㄙㄑㄇㄊㄕㄕㄘㄔㄉㄠㄌㄨㄓㄊㄔㄆㄑㄆㄩㄐㄌㄌㄑㄓㄧㄐㄕㄨㄒㄨㄓㄓㄇㄇㄍㄌㄇㄒㄘㄌㄇㄒㄔㄓㄇㄒㄇㄗㄙㄑㄊㄓㄆㄆㄐㄑㄅㄌㄆㄍㄒㄐㄓㄏㄈㄌㄐㄐㄏㄧㄔㄐㄕㄋㄒㄨㄔㄒㄙㄔㄔㄉㄌㄒㄕㄧㄐㄉㄔㄑㄘㄒㄕㄌㄑㄧㄔㄌㄗㄒㄌㄓㄗㄒㄇㄒㄑㄖㄐㄇㄏㄖㄏㄓㄐㄆㄏㄇㄈㄌㄐㄌㄇㄌㄔㄌㄑㄋㄌㄉㄒㄓㄌㄌㄌㄈㄧㄆㄋㄍㄐㄧㄕㄒㄘㄑㄑㄉㄘㄇㄑㄐㄓㄓㄒㄏㄋㄆㄋㄒㄓㄇㄦㄎㄇㄒㄒㄧㄎㄩㄑㄌㄒㄕㄒㄊㄒㄐㄒㄧㄏㄨㄉㄔㄨㄉㄓㄏㄑㄧㄧㄅㄍㄩㄅㄔㄧㄕㄔㄈㄍㄈㄕㄐㄋㄓㄉㄧㄓㄓㄐㄓㄒㄖㄓㄖㄑㄐㄐㄩㄇㄔㄠㄋㄏㄖㄐㄊㄌㄉㄅㄆㄧㄗㄅㄕㄊㄐㄏㄒㄒㄓㄧㄆㄅㄉㄨㄈㄍㄓㄓㄖㄆㄧㄇㄊㄋㄍㄒㄓㄑㄅㄩㄒㄇㄅㄅㄈㄔㄔㄎㄖㄐㄑㄐㄅㄐㄦㄍㄖㄓㄍㄧㄘㄌㄎㄒㄓㄉㄒㄎㄎㄋㄕㄐㄎㄔㄌㄐㄕㄆㄍㄧㄩㄓㄌㄑㄑㄐㄧㄅㄓㄕㄕㄑㄌㄌㄌㄎㄐㄈㄔㄅㄎㄊㄩㄌㄔㄔㄔㄉㄅㄌㄕㄆㄆㄈㄩㄌㄍㄧㄉㄊㄓㄐㄧㄑㄍㄍㄎㄑㄊㄊㄈㄔㄒㄅㄉㄎㄉㄒㄒㄏㄩㄅㄅㄈㄩㄊㄧㄏㄅㄔㄌㄆㄉㄩㄊㄍㄉㄏㄖㄩㄖㄋㄐㄙㄅㄊㄔㄙㄋㄧㄐㄑㄏㄎㄌㄌㄌㄓㄕㄌㄧㄉㄒㄒㄨㄅㄘㄐㄑㄙㄅㄒㄅㄈㄐㄓㄐㄘㄐㄉㄗㄈㄅㄒㄒㄅㄖㄇㄌㄠㄗㄍㄘㄙㄋㄔㄌㄅㄐㄉㄕㄊㄅㄌㄈㄖㄓㄉㄕㄨㄕㄅㄒㄅㄔㄌㄌㄒㄒㄌㄓㄉㄐㄗㄕㄐㄆㄧㄌㄧㄒㄒㄧㄈㄊㄈㄈㄈㄅㄏㄐㄐㄐㄍㄅㄧㄍㄐㄆㄇㄇㄇㄇㄕㄙㄔㄌㄐㄇㄊㄌㄧㄓㄐㄒㄕㄨㄒㄊㄩㄌㄜㄉㄑㄆㄐㄇㄧㄍㄑㄓㄐㄍㄉㄐㄌㄑㄐㄨㄐㄑㄌㄌㄕㄉㄍㄐㄍㄧㄍㄇㄕㄔㄌㄐㄐㄒㄉㄊㄩㄍㄐㄑㄐㄑㄐㄘㄐㄓㄔㄐㄍㄉㄗㄉㄕㄏㄑㄍㄕㄐㄍㄍㄔㄐㄏㄑㄒㄙㄋㄐㄌㄓㄓㄅㄒㄏㄕㄍㄓㄒㄔㄒㄧㄌㄐㄒㄧㄒㄧㄧㄉㄈㄑㄑㄐㄏㄐㄈㄒㄉㄏㄔㄊㄒㄐㄧㄖㄒㄧㄕㄑㄊㄐㄒㄧㄜㄈㄧㄧㄙㄕㄧㄒㄐㄒㄋㄔㄧㄓㄒㄈㄒㄔㄕㄧㄙㄓㄒㄧㄧㄙㄔㄏㄕㄏㄒㄓㄓㄓㄍㄗㄗㄓㄍㄈㄐㄉㄌㄉㄧㄌㄋㄆㄓㄍㄧㄐㄧㄓㄧㄧㄑㄓㄆㄅㄒㄑㄅㄉㄗㄊㄓㄘㄓㄩㄒㄒㄧㄏㄏㄕㄔㄒㄕㄏㄔㄍㄍㄑㄏㄐㄏㄍㄒㄨㄕㄓㄊㄇㄓㄇㄜㄏㄧㄒㄍㄦㄅㄊㄧㄌㄓㄎㄎㄨㄩㄊㄐㄓㄖㄘㄌㄜㄎㄟㄕㄊㄉㄅㄔㄧㄎㄑㄑㄕㄢㄩㄒㄔㄐㄒㄨㄨㄍㄙㄅㄏㄐㄕㄓㄕㄉㄏㄔㄕㄐㄎㄑㄘㄒㄙㄨㄒㄈㄔㄊㄧㄋㄧㄉㄆㄓㄔㄔㄓㄐㄑㄊㄓㄨㄐㄑㄉㄓㄗㄗㄑㄓㄌㄐㄔㄏㄌㄕㄅㄏㄆㄩㄉㄒㄆㄕㄒㄕㄏㄏㄜㄓㄉㄒㄈㄆㄊㄐㄑㄩㄗㄓㄒㄏㄧㄢㄒㄋㄔㄈㄓㄧㄧㄏㄒㄍㄋㄑㄇㄧㄨㄒㄊㄓㄕㄐㄆㄎㄏㄏㄍㄧㄇㄒㄇㄒㄑㄔㄒㄊㄙㄅㄔㄑㄕㄐㄩㄒㄏㄊㄧㄧㄌㄩㄅㄘㄑㄌㄇㄇㄕㄓㄇㄐㄗㄐㄌㄌㄘㄡㄍㄒㄓㄠㄠㄐㄓㄧㄏㄐㄇㄔㄏㄏㄔㄒㄗㄙㄒㄓㄉㄓㄋㄌㄜㄧㄐㄐㄗㄐㄅㄏㄓㄨㄗㄓㄕㄑㄊㄗㄆㄕㄒㄗㄊㄉㄙㄒㄐㄐㄐㄓㄋㄧㄞㄓㄆㄏㄏㄧㄧㄕㄖㄋㄑㄉㄊㄏㄓㄏㄞㄧㄐㄩㄐㄏㄉㄓㄒㄗㄌㄕㄨㄔㄌㄧㄅㄓㄧㄜㄔㄨㄔㄧㄔㄖㄧㄌㄔㄒㄋㄏㄗㄧㄉㄓㄧㄉㄧㄐㄉㄈㄖㄐㄐㄏㄊㄖㄕㄑㄊㄒㄧㄒㄐㄖㄐㄏㄡㄐㄧㄋㄒㄜㄌㄒㄙㄈㄕㄈㄐㄓㄍㄏㄆㄗㄕㄒㄓㄙㄓㄉㄓㄘㄑㄓㄅㄧㄧㄎㄌㄕㄍㄕㄐㄏㄔㄓㄕㄏㄉㄍㄑㄍㄒㄧㄓㄍㄒㄔㄏㄒㄓㄐㄨㄩㄑㄨㄍㄧㄏㄎㄕㄙㄟㄑㄓㄗㄋㄉㄓㄈㄎㄨㄩㄕㄕㄉㄔㄌㄓㄙㄊㄕㄧㄇㄔㄉㄏㄐㄒㄒㄧㄨㄜㄩㄒㄔㄗㄢㄧㄉㄇㄆㄒㄇㄉㄙㄒㄧㄅㄕㄑㄇㄐㄇㄓㄐㄇㄊㄗㄑㄌㄆㄐㄧㄑㄓㄔㄍㄑㄏㄒㄐㄏㄏㄏㄒㄒㄏㄌㄏㄉㄌㄉㄐㄑㄔㄌㄉㄨㄅㄕㄒㄈㄓㄓㄧㄧㄕㄔㄏㄊㄧㄊㄧㄐㄅㄏㄜㄔㄒㄏㄐㄎㄍㄐㄈㄒㄅㄏㄩㄓㄐㄈㄒㄅㄨㄏㄅㄉㄗㄈㄧㄓㄅㄔㄢㄆㄋㄆㄍㄋㄧㄉㄇㄙㄒㄏㄎㄏㄏㄇㄢㄇㄌㄋㄅㄩㄐㄊㄇㄆㄒㄧㄐㄇㄔㄊㄏㄐㄅㄓㄩㄈㄘㄍㄊㄧㄏㄨㄆㄏㄈㄊㄍㄗㄓㄦㄓㄕㄅㄗㄦㄍㄆㄅㄇㄉㄕㄎㄈㄊㄧㄔㄇㄏㄅㄌㄌㄏㄍㄆㄗㄐㄒㄗㄐㄍㄗㄐㄧㄒㄓㄕㄅㄅㄑㄕㄔㄗㄓㄌㄗㄘㄔㄕㄊㄆㄍㄒㄇㄐㄙㄈㄊㄘㄘㄓㄐㄓㄉㄐㄒㄔㄩㄅㄗㄌㄈㄘㄐㄕㄧㄓㄈㄍㄙㄗㄌㄧㄅㄔㄨㄓㄓㄅㄩㄗㄉㄗㄧㄆㄕㄨㄧㄐㄍㄒㄗㄅㄉㄕㄧㄕㄒㄌㄍㄗㄅㄓㄈㄩㄍㄘㄗㄒㄅㄓㄏㄓㄈㄊㄆㄅㄍㄓㄍㄦㄐㄅㄕㄊㄍㄎㄉㄇㄈㄏㄧㄗㄓㄐㄏㄗㄌㄌㄗㄗㄍㄐㄑㄓㄌㄕㄈㄉㄐㄕㄕㄘㄅㄓㄍㄆㄉㄌㄈㄓㄈㄓㄙㄗㄧㄗㄩㄗㄕㄧㄍㄔㄒㄕㄋㄊㄒㄔㄏㄔㄓㄒㄊㄗㄗㄌㄐㄈㄓㄍㄑㄕㄑㄧㄒㄗㄐㄑㄔㄘㄔㄔㄉㄐㄔㄉㄒㄓㄐㄩㄑㄐㄔㄔㄍㄒㄗㄊㄉㄌㄍㄙㄘㄒㄓㄙㄧㄐㄐㄑㄊㄔㄘㄌㄑㄉㄑㄗㄊㄑㄔㄏㄑㄑㄐㄗㄊㄦㄗㄗㄗㄆㄅㄎㄎㄉㄐㄈㄔㄐㄈㄓㄊㄩㄅㄑㄩㄑㄊㄊㄧㄋㄌㄇㄅㄉㄎㄊㄐㄘㄆㄑㄓㄐㄉㄓㄈㄆㄐㄕㄅㄋㄐㄌㄍㄧㄐㄉㄒㄐㄉㄓㄑㄎㄓㄍㄑㄎㄒㄔㄌㄆㄓㄐㄊㄘㄐㄉㄑㄅㄒㄉㄐㄐㄐㄕㄊㄔㄐㄋㄒㄅㄒㄘㄇㄕㄌㄩㄐㄔㄑㄇㄊㄐㄑㄨㄨㄔㄐㄐㄋㄐㄋㄌㄌㄌㄏㄐㄔㄨㄑㄊㄅㄗㄑㄧㄘㄗㄘㄗㄆㄓㄓㄉㄓㄩㄉㄉㄔㄩㄓㄉㄓㄔㄔㄐㄍㄊㄐㄈㄗㄉㄆㄖㄋㄊㄔㄊㄐㄉㄘㄑㄊㄑㄋㄉㄊㄐㄋㄆㄌㄗㄅㄔㄌㄌㄘㄊㄉㄙㄒㄎㄐㄓㄑㄉㄆㄗㄌㄅㄗㄋㄅㄊㄐㄉㄘㄒㄈㄔㄓㄉㄅㄘㄘㄐㄐㄌㄊㄑㄐㄆㄌㄉㄘㄍㄗㄉㄅㄅㄓㄐㄔㄑㄉㄔㄐㄨㄩㄋㄌㄌㄓㄌㄓㄔㄔㄉㄨㄌㄌㄒㄨㄗㄌㄒㄖㄙㄋㄊㄑㄐㄘㄘㄒㄎㄐㄌㄕㄍㄉㄈㄑㄊㄉㄉㄍㄌㄖㄌㄞㄐㄐㄊㄎㄌㄧㄇㄎㄑㄌㄌㄉㄓㄧㄊㄉㄧㄩㄔㄧㄍㄐㄨㄩㄒㄉㄒㄈㄖㄕㄎㄕㄊㄔㄉㄜㄋㄑㄇㄖㄎㄑㄓㄏㄏㄑㄎㄉㄌㄉㄠㄓㄈㄎㄧㄆㄅㄍㄍㄆㄓㄖㄜㄅㄓㄓㄧㄎㄧㄓㄕㄆㄦㄍㄐㄐㄍㄌㄎㄑㄓㄗㄓㄕㄌㄩㄕㄧㄨㄧㄓㄨㄈㄑㄓㄋㄌㄓㄓㄌㄗㄏㄨㄔㄍㄎㄧㄆㄑㄍㄋㄆㄍㄅㄌㄆㄌㄖㄖㄐㄧㄒㄔㄘㄔㄍㄧㄏㄕㄈㄗㄈㄨㄅㄓㄩㄨㄊㄍㄓㄒㄩㄌㄐㄔㄓㄨㄏㄒㄓㄐㄓㄅㄌㄈㄈㄌㄍㄙㄎㄏㄧㄐㄓㄦㄩㄐㄏㄌㄆㄌㄌㄌㄌㄔㄧㄍㄒㄉㄖㄓㄜㄌㄖㄏㄍㄎㄌㄓㄓㄧㄏㄓㄌㄧㄑㄕㄗㄓㄐㄓㄑㄌㄐㄓㄈㄌㄋㄅㄏㄍㄨㄌㄔㄗㄘㄈㄐㄨㄕㄆㄩㄒㄓㄌㄓㄌㄒㄍㄘㄘㄆㄗㄅㄌㄌㄘㄒㄅㄅㄅㄅㄒㄅㄅㄘㄅㄅㄔㄖㄋㄋㄔㄔㄔㄧㄖㄅㄅㄕㄩㄌㄉㄔㄍㄑㄩㄩㄑㄒㄧㄍㄇㄑㄗㄨㄊㄓㄧㄉㄩㄐㄏㄧㄈㄨㄉㄜㄏㄓㄉㄐㄩㄨㄌㄔㄔㄋㄊㄓㄧㄐㄐㄔㄉㄦㄉㄆㄓㄉㄗㄊㄕㄊㄑㄐㄏㄉㄧㄇㄅㄐㄋㄧㄐㄓㄌㄒㄊㄙㄕㄊㄆㄏㄋㄉㄐㄒㄒㄅㄧㄒㄑㄊㄓㄑㄉㄉㄊㄐㄊㄉㄧㄓㄊㄍㄨㄕㄔㄙㄗㄑㄈㄌㄙㄏㄌㄍㄌㄅㄘㄐㄅㄏㄉㄌㄧㄓㄐㄩㄔㄎㄨㄊㄧㄉㄩㄌㄅㄋㄩㄉㄙㄉㄙㄧㄔㄔㄊㄩㄕㄓㄧㄩㄜㄅㄍㄜㄒㄏㄑㄉㄉㄨㄋㄧㄍㄧㄔㄌㄒㄊㄉㄔㄩㄙㄊㄑㄇㄧㄍㄓㄠㄕㄘㄔㄙㄗㄓㄉㄉㄌㄔㄘㄌㄗㄖㄑㄒㄩㄧㄜㄌㄐㄕㄅㄧㄇㄒㄙㄏㄓㄊㄦㄇㄅㄅㄌㄌㄩㄧㄌㄌㄧㄊㄉㄑㄩㄕㄏㄩㄇㄖㄑㄒㄎㄈㄎㄅㄈㄒㄋㄒㄕㄅㄩㄘㄏㄒㄅㄨㄐㄧㄏㄊㄑㄅㄆㄅㄕㄅㄨㄉㄗㄧㄌㄎㄍㄓㄕㄎㄩㄍㄏㄑㄓㄐㄏㄏㄒㄐㄒㄍㄋㄌㄐㄎㄓㄌㄩㄧㄔㄉㄒㄌㄈㄨㄈㄍㄏㄌㄐㄍㄐㄧㄅㄒㄅㄌㄩㄅㄒㄑㄆㄑㄍㄓㄊㄗㄆㄌㄋㄔㄧㄅㄒㄉㄐㄩㄑㄧㄉㄧㄇㄖㄅㄜㄕㄐㄩㄩㄏㄎㄒㄒㄙㄊㄇㄒㄖㄔㄗㄗㄧㄨㄒㄩㄏㄩㄅㄇㄔㄈㄌㄧㄓㄏㄑㄧㄓㄇㄑㄒㄉㄅㄒㄅㄗㄨㄓㄇㄕㄌㄆㄉㄇㄧㄘㄎㄈㄇㄗㄎㄌㄗㄔㄧㄐㄧㄔㄗㄌㄏㄒㄈㄗㄌㄧㄉㄑㄓㄆㄓㄧㄍㄩㄐㄧㄗㄇㄓㄒㄉㄓㄈㄩㄈㄩㄊㄊㄑㄊㄗㄏㄍㄙㄆㄔㄗㄇㄌㄔㄔㄧㄊㄓㄒㄐㄔㄧㄊㄐㄇㄎㄙㄌㄆㄗㄏㄧㄕㄋㄨㄌㄌㄧㄊㄆㄓㄔㄊㄗㄓㄘㄎㄊㄒㄉㄏㄒㄒㄊㄑㄔㄩㄆㄎㄙㄇㄑㄔㄘㄩㄩㄤㄓㄏㄊㄐㄆㄔㄩㄌㄗㄌㄧㄐㄅㄐㄒㄊㄈㄋㄧㄌㄐㄧㄧㄋㄖㄒㄔㄧㄌㄇㄇㄋㄒㄐㄕㄇㄧㄅㄘㄕㄧㄕㄕㄌㄓㄧㄌㄒㄐㄐㄍㄧㄌㄉㄓㄉㄆㄑㄅㄈㄓㄓㄅㄌㄈㄋㄉㄕㄑㄎㄔㄗㄈㄏㄏㄏㄍㄑㄇㄖㄉㄙㄒㄧㄔㄕㄊㄒㄋㄑㄑㄐㄆㄧㄐㄅㄈㄔㄒㄉㄩㄑㄈㄅㄋㄒㄜㄐㄉㄍㄧㄑㄅㄙㄖㄔㄋㄈㄩㄧㄑㄆㄍㄏㄧㄐㄉㄧㄓㄒㄍㄖㄏㄊㄎㄩㄌㄜㄑㄉㄗㄋㄊㄕㄇㄍㄎㄌㄅㄙㄍㄅㄆㄩㄙㄗㄅㄧㄊㄐㄓㄕㄕㄓㄐㄔㄕㄕㄒㄓㄅㄏㄅㄕㄔㄕㄅㄓㄔㄗㄆㄊㄑㄈㄓㄇㄑㄈㄌㄩㄆㄧㄅㄅㄐㄍㄕㄓㄇㄒㄒㄉㄐㄇㄊㄏㄧㄙㄎㄎㄅㄐㄊㄒㄏㄐㄔㄦㄍㄅㄕㄇㄐㄧㄐㄓㄔㄒㄊㄇㄌㄐㄩㄒㄖㄗㄓㄑㄕㄔㄒㄒㄑㄆㄊㄓㄒㄇㄎㄧㄒㄒㄒㄐㄔㄌㄐㄆㄖㄇㄧㄧㄍㄢㄉㄧㄙㄎㄑㄌㄙㄞㄉㄏㄖㄕㄎㄑㄒㄓㄒㄗㄊㄘㄍㄏㄓㄊㄌㄇㄌㄨㄒㄩㄅㄨㄙㄩㄔㄉㄅㄏㄐㄏㄘㄈㄔㄨㄓㄙㄒㄏㄩㄊㄎㄓㄌㄒㄑㄕㄏㄌㄧㄔㄗㄐㄒㄜㄇㄆㄌㄆㄖㄔㄍㄌㄊㄅㄓㄓㄊㄌㄗㄐㄔㄩㄐㄍㄉㄊㄔㄌㄍㄌㄆㄌㄌㄑㄆㄐㄇㄗㄆㄢㄆㄒㄧㄓㄌㄚㄎㄊㄎㄉㄋㄔㄗㄓㄅㄋㄗㄔㄊㄉㄑㄑㄓㄐㄩㄐㄍㄇㄔㄊㄒㄌㄊㄍㄘㄕㄓㄌㄇㄌㄏㄅㄍㄌㄎㄈㄨㄋㄨㄗㄏㄉㄒㄆㄏㄌㄈㄇㄎㄧㄉㄌㄍㄒㄉㄊㄨㄗㄈㄖㄐㄜㄐㄔㄊㄓㄏㄧㄉㄒㄩㄎㄕㄏㄨㄈㄓㄔㄑㄕㄏㄎㄊㄇㄑㄑㄏㄊㄘㄏㄧㄇㄐㄉㄐㄙㄎㄏㄒㄓㄐㄓㄅㄓㄗㄒㄧㄇㄆㄞㄐㄑㄇㄙㄉㄅㄒㄌㄙㄎㄌㄧㄧㄋㄨㄖㄊㄙㄑㄌㄕㄔㄅㄆㄉㄅㄙㄍㄗㄨㄧㄏㄊㄌㄎㄙㄕㄙㄨㄏㄓㄓㄌㄧㄩㄊㄋㄒㄐㄍㄇㄐㄙㄗㄙㄒㄈㄨㄋㄌㄙㄡㄗㄊㄒㄍㄒㄌㄕㄠㄇㄇㄌㄅㄨㄌㄉㄙㄗㄧㄌㄠㄎㄑㄘㄑㄔㄊㄇㄩㄔㄈㄐㄅㄕㄌㄒㄘㄌㄗㄐㄘㄌㄒㄒㄎㄕㄅㄓㄑㄔㄌㄏㄐㄆㄏㄑㄆㄌㄙㄒㄙㄔㄎㄙㄌㄋㄏㄆㄙㄈㄑㄑㄧㄊㄒㄐㄐㄗㄌㄑㄌㄉㄒㄗㄐㄐㄓㄉㄧㄧㄉㄐㄋㄗㄆㄊㄈㄔㄉㄕㄎㄐㄈㄙㄌㄐㄏㄩㄌㄓㄑㄐㄓㄌㄅㄊㄏㄧㄉㄍㄉㄐㄈㄉㄅㄧㄞㄗㄒㄉㄓㄏㄓㄐㄋㄏㄏㄑㄅㄧㄎㄋㄒㄐㄐㄑㄔㄓㄇㄌㄌㄐㄗㄎㄕㄆㄌㄉㄕㄔㄌㄅㄅㄌㄒㄎㄌㄜㄌㄒㄐㄌㄅㄐㄧㄔㄒㄐㄒㄍㄘㄋㄌㄘㄑㄆㄌㄗㄌㄗㄋㄐㄊㄓㄌㄐㄍㄧㄓㄉㄓㄆㄌㄊㄑㄔㄕㄙㄈㄉㄇㄋㄧㄔㄒㄍㄅㄊㄐㄉㄔㄓㄋㄅㄍㄅㄑㄧㄑㄐㄨㄍㄎㄈㄏㄉㄋㄅㄩㄑㄓㄑㄍㄅㄎㄆㄅㄅㄩㄗㄇㄊㄐㄉㄧㄊㄅㄌㄕㄑㄇㄅㄕㄒㄊㄅㄋㄆㄉㄒㄎㄌㄦㄇㄧㄧㄔㄐㄧㄋㄓㄉㄊㄌㄉㄧㄎㄓㄓㄒㄊㄉㄒㄏㄑㄕㄏㄉㄍㄇㄓㄙㄐㄧㄔㄔㄊㄢㄧㄖㄓㄌㄆㄨㄌㄊㄌㄎㄒㄙㄌㄗㄔㄍㄍㄜㄒㄘㄌㄈㄒㄌㄎㄐㄖㄊㄌㄑㄐㄚㄑㄓㄋㄘㄇㄅㄑㄉㄎㄎㄔㄒㄍㄌㄔㄓㄐㄓㄒㄐㄏㄆㄊㄉㄐㄐㄇㄗㄑㄧㄎㄑㄙㄜㄔㄑㄓㄉㄙㄏㄏㄞㄉㄇㄌㄗㄈㄇㄇㄓㄅㄍㄋㄊㄐㄋㄋㄌㄍㄅㄧㄐㄅㄖㄅㄊㄇㄌㄅㄩㄐㄉㄗㄒㄌㄔㄐㄌㄆㄌㄉㄌㄆㄘㄑㄉㄏㄌㄏㄓㄌㄧㄔㄅㄌㄔㄒㄓㄔㄐㄠㄉㄑㄌㄇㄓㄇㄇㄕㄕㄏㄇㄧㄅㄏㄅㄕㄎㄎㄅㄏㄖㄙㄒㄒㄐㄇㄒㄕㄉㄓㄋㄓㄆㄒㄌㄅㄅㄖㄞㄍㄍㄍㄈㄔㄏㄍㄇㄙㄎㄌㄌㄊㄕㄐㄩㄩㄔㄑㄌㄔㄕㄎㄧㄨㄧㄜㄏㄩㄨㄏㄅㄏㄑㄧㄨㄅㄢㄨㄧㄎㄑㄌㄉㄑㄈㄊㄋㄊㄎㄏㄑㄔㄍㄉㄑㄎㄊㄍㄆㄎㄒㄏㄔㄆㄉㄏㄊㄨㄊㄇㄕㄕㄧㄏㄅㄨㄔㄖㄨㄒㄏㄐㄇㄎㄇㄓㄋㄍㄨㄊㄇㄌㄎㄈㄍㄏㄎㄐㄩㄌㄉㄩㄧㄔㄒㄨㄏㄧㄧㄔㄌㄑㄏㄎㄑㄏㄊㄊㄑㄎㄏㄈㄈㄌㄉㄒㄑㄨㄍㄓㄧㄧㄉㄜㄕㄅㄆㄎㄩㄖㄓㄆㄐㄈㄧㄧㄓㄐㄔㄜㄑㄉㄗㄗㄉㄌㄚㄊㄊㄆㄅㄈㄐㄌㄌㄔㄒㄉㄌㄇㄐㄕㄉㄒㄦㄍㄩㄍㄕㄐㄑㄒㄔㄈㄅㄒㄕㄕㄓㄆㄉㄩㄓㄔㄒㄉㄋㄩㄒㄆㄈㄗㄧㄉㄌㄧㄐㄔㄔㄆㄌㄊㄒㄌㄕㄒㄧㄓㄧㄖㄒㄔㄧㄧㄕㄉㄩㄌㄨㄨㄋㄉㄙㄢㄏㄐㄙㄧㄍㄧㄏㄍㄩㄨㄨㄞㄒㄊㄐㄓㄉㄠㄒㄧㄙㄖㄌㄊㄉㄐㄙㄙㄠㄒㄈㄋㄦㄐㄉㄒㄧㄓㄏㄌㄒㄌㄌㄌㄓㄏㄓㄙㄐㄋㄧㄑㄧㄑㄑㄒㄧㄐㄍㄏㄓㄍㄐㄘㄩㄐㄔㄏㄗㄌㄩㄔㄉㄙㄏㄨㄕㄍㄔㄗㄩㄐㄒㄔㄌㄌㄋㄒㄗㄐㄐㄩㄩㄒㄋㄈㄙㄇㄨㄈㄆㄩㄌㄔㄧㄌㄌㄢㄅㄨㄉㄉㄏㄨㄉㄒㄐㄇㄔㄒㄓㄊㄓㄆㄇㄌㄑㄓㄏㄕㄈㄏㄓㄧㄋㄓㄊㄌㄌㄉㄧㄨㄌㄕㄌㄒㄏㄧㄇㄇㄩㄌㄇㄅㄨㄨㄎㄧㄒㄧㄞㄉㄊㄒㄩㄌㄌㄉㄐㄆㄧㄅㄆㄨㄈㄒㄐㄇㄇㄇㄌㄌㄏㄞㄈㄉㄌㄌㄞㄈㄌㄅㄏㄏㄏㄅㄑㄑㄐㄊㄓㄐㄔㄑㄐㄐㄉㄐㄊㄈㄈㄎㄇㄇㄇㄅㄧㄊㄏㄧㄍㄉㄔㄑㄖㄉㄉㄨㄖㄑㄐㄒㄋㄅㄧㄙㄋㄇㄗㄉㄅㄧㄧㄊㄅㄐㄏㄆㄧㄅㄧㄍㄊㄐㄒㄢㄢㄏㄍㄑㄉㄑㄊㄇㄧㄙㄊㄑㄒㄎㄅㄊㄕㄅㄎㄐㄌㄒㄖㄅㄥㄑㄑㄏㄑㄇㄐㄐㄅㄉㄐㄨㄊㄍㄊㄅㄒㄆㄍㄅㄎㄊㄌㄍㄑㄒㄐㄐㄐㄔㄉㄏㄒㄑㄉㄨㄐㄌㄨㄖㄈㄇㄑㄍㄨㄑㄏㄔㄎㄖㄩㄕㄨㄍㄅㄊㄍㄩㄍㄅㄨㄙㄉㄨㄉㄨㄖㄈㄏㄨㄩㄊㄐㄐㄒㄒㄒㄐㄧㄗㄩㄕㄌㄆㄏㄧㄩㄆㄢㄧㄒㄏㄧㄉㄑㄎㄒㄕㄏㄒㄧㄒㄜㄙㄎㄑㄏㄩㄨㄅㄉㄉㄉㄆㄆㄌㄔㄐㄌㄏㄑㄜㄜㄨㄒㄎㄕㄧㄧㄏㄉㄩㄆㄌㄈㄐㄊㄏㄎㄐㄌㄊㄔㄧㄩㄏㄏㄐㄊㄊㄆㄌㄊㄗㄗㄔㄉㄌㄊㄏㄑㄎㄘㄒㄑㄧㄙㄊㄜㄜㄧㄨㄎㄩㄓㄧㄒㄒㄧㄩㄙㄉㄉㄐㄎㄌㄌㄆㄨㄇㄘㄧㄏㄑㄍㄒㄧㄏㄔㄖㄇㄅㄒㄆㄌㄌㄋㄑㄧㄉㄑㄏㄒㄕㄒㄒㄨㄍㄉㄑㄅㄙㄏㄩㄌㄌㄆㄐㄐㄐㄊㄏㄧㄐㄎㄧㄆㄏㄊㄏㄧㄧㄎㄊㄩㄜㄓㄧㄜㄋㄇㄉㄙㄏㄌㄔㄖㄆㄑㄈㄅㄍㄈㄒㄓㄅㄙㄅㄊㄌㄍㄒㄕㄐㄅㄙㄨㄧㄧㄙㄎㄙㄈㄌㄒㄌㄆㄆㄌㄅㄅㄅㄌㄅㄙㄈㄒㄈㄧㄓㄅㄙㄐㄙㄙㄧㄌㄆㄅㄅㄈㄈㄈㄈㄕㄕㄘㄐㄉㄙㄊㄓㄙㄒㄊㄖㄩㄐㄔㄧㄈㄈㄙㄧㄊㄧㄗㄅㄐㄊㄅㄘㄊㄙㄅㄕㄉㄏㄖㄊㄐㄐㄅㄧㄊㄘㄒㄧㄐㄦㄧㄌㄒㄘㄅㄋㄜㄅㄐㄉㄙㄩㄕㄧㄏㄍㄕㄐㄓㄅㄒㄅㄧㄊㄈㄓㄨㄍㄜㄋㄩㄏㄏㄊㄏㄐㄏㄞㄊㄈㄨㄍㄔㄙㄊㄅㄍㄒㄎㄌㄙㄊㄧㄨㄇㄊㄇㄅㄩㄒㄐㄙㄎㄓㄕㄔㄉㄧㄐㄖㄔㄩㄊㄨㄒㄓㄈㄏㄇㄧㄇㄔㄒㄌㄗㄋㄕㄉㄐㄊㄒㄊㄒㄖㄩㄔㄈㄧㄐㄕㄅㄙㄉㄧㄦㄖㄒㄏㄌㄐㄒㄅㄅㄉㄜㄩㄋㄐㄍㄏㄒㄍㄔㄎㄍㄙㄔㄧㄇㄅㄌㄒㄐㄇㄙㄓㄋㄕㄎㄍㄒㄈㄅㄋㄅㄅㄊㄏㄈㄐㄢㄞㄈㄒㄩㄒㄈㄆㄒㄇㄩㄈㄏㄉㄊㄓㄔㄒㄓㄓㄆㄒㄖㄙㄩㄨㄓㄉㄌㄧㄅㄅㄐㄊㄧㄑㄨㄑㄐㄆㄓㄩㄆㄓㄐㄓㄋㄐㄆㄗㄐㄌㄓㄊㄈㄧㄕㄅㄊㄊㄙㄌㄇㄆㄊㄓㄖㄊㄉㄒㄑㄕㄐㄦㄏㄅㄓㄧㄌㄓㄉㄏㄌㄐㄙㄑㄇㄌㄏㄊㄒㄊㄐㄜㄔㄒㄞㄌㄓㄓㄕㄆㄎㄊㄌㄗㄎㄑㄑㄧㄈㄙㄧㄍㄧㄨㄆㄘㄆㄑㄈㄏㄑㄏㄩㄊㄑㄒㄗㄎㄖㄙㄍㄊㄍㄙㄑㄔㄓㄌㄆㄊㄒㄘㄉㄧㄩㄗㄙㄕㄑㄓㄕㄌㄒㄌㄓㄇㄠㄘㄅㄘㄑㄅㄓㄩㄒㄏㄅㄙㄒㄌㄓㄉㄌㄊㄘㄉㄐㄊㄧㄌㄓㄐㄧㄧㄊㄆㄓㄧㄌㄌㄊㄒㄐㄕㄐㄒㄏㄌㄅㄇㄩㄊㄒㄔㄑㄖㄅㄌㄗㄕㄙㄈㄐㄗㄓㄊㄋㄐㄧㄉㄒㄇㄧㄐㄏㄌㄏㄆㄅㄌㄔㄧㄒㄑㄐㄑㄑㄎㄓㄗㄙㄘㄆㄓㄎㄙㄨㄠㄌㄑㄕㄅㄌㄘㄔㄓㄐㄕㄒㄍㄨㄨㄨㄩㄍㄧㄤㄊㄐㄅㄅㄘㄊㄉㄎㄏㄑㄏㄎㄍㄊㄍㄆㄅㄎㄑㄩㄙㄌㄅㄒㄅㄅㄘㄎㄅㄇㄌㄌㄒㄉㄗㄙㄊㄅㄎㄌㄍㄍㄑㄎㄑㄌㄙㄅㄎㄎㄉㄈㄒㄖㄇㄉㄎㄅㄈㄊㄆㄗㄈㄖㄊㄅㄅㄇㄈㄦㄖㄑㄍㄒㄎㄐㄆㄓㄕㄙㄊㄌㄅㄗㄉㄆㄙㄓㄑㄗㄕㄐㄊㄏㄌㄐㄑㄌㄓㄅㄆㄇㄙㄇㄇㄙㄒㄌㄑㄑㄋㄏㄎㄋㄅㄌㄖㄉㄉㄋㄏㄒㄉㄏㄉㄉㄐㄔㄩㄩㄍㄧㄈㄑㄍㄗㄌㄍㄕㄩㄍㄇㄐㄑㄍㄎㄏㄅㄆㄇㄒㄧㄒㄌㄩㄊㄑㄨㄌㄨㄍㄔㄆㄅㄇㄐㄒㄔㄧㄓㄩㄉㄖㄐㄅㄏㄊㄉㄐㄒㄜㄜㄕㄏㄊㄇㄐㄕㄅㄩㄆㄌㄨㄏㄌㄗㄈㄈㄋㄧㄆㄇㄏㄒㄑㄏㄆㄌㄊㄅㄑㄆㄈㄅㄘㄨㄐㄉㄅㄧㄍㄆㄋㄒㄊㄅㄈㄓㄐㄍㄕㄉㄉㄊㄐㄕㄏㄒㄦㄢㄨㄓㄓㄧㄌㄌㄊㄊㄧㄅㄨㄐㄎㄍㄒㄍㄏㄌㄈㄎㄒㄉㄐㄊㄇㄕㄓㄙㄑㄩㄋㄓㄍㄍㄙㄨㄑㄕㄆㄏㄊㄌㄕㄕㄎㄇㄔㄌㄗㄒㄩㄕㄗㄑㄓㄒㄋㄔㄐㄉㄑㄍㄓㄉㄌㄈㄋㄧㄎㄌㄐㄔㄐㄌㄌㄗㄌㄇㄗㄓㄋㄏㄩㄉㄕㄕㄏㄊㄏㄒㄓㄌㄗㄗㄅㄅㄏㄑㄗㄨㄨㄩㄔㄖㄉㄏㄌㄧㄑㄑㄐㄅㄜㄧㄈㄙㄍㄒㄊㄏㄕㄖㄒㄨㄑㄏㄨㄈㄙㄌㄇㄕㄕㄍㄗㄊㄊㄧㄜㄩㄑㄑㄨㄖㄕㄌㄠㄌㄏㄇㄐㄊㄑㄐㄕㄇㄒㄑㄅㄐㄐㄓㄐㄒㄓㄩㄓㄎㄒㄅㄩㄑㄒㄅㄐㄒㄙㄏㄗㄕㄕㄈㄍㄌㄒㄇㄒㄗㄒㄈㄍㄏㄎㄗㄙㄓㄍㄍㄧㄌㄔㄌㄕㄞㄖㄐㄒㄏㄕㄌㄌㄌㄇㄓㄒㄜㄌㄍㄌㄒㄩㄉㄐㄧㄊㄌㄈㄅㄏㄅㄆㄋㄌㄧㄓㄈㄅㄅㄏㄆㄊㄍㄐㄎㄨㄦㄊㄗㄏㄎㄐㄐㄒㄓㄒㄒㄍㄌㄌㄐㄌㄕㄊㄍㄕㄏㄐㄐㄩㄑㄌㄑㄗㄈㄎㄔㄍㄋㄋㄉㄐㄕㄕㄗㄈㄉㄅㄔㄊㄨㄨㄙㄜㄑㄈㄏㄑㄐㄅㄙㄠㄑㄊㄍㄧㄆㄐㄌㄅㄒㄅㄇㄇㄩㄨㄒㄍㄕㄌㄗㄏㄍㄌㄓㄍㄋㄧㄈㄌㄐㄅㄧㄈㄉㄐㄈㄖㄍㄕㄈㄇㄅㄩㄓㄏㄑㄈㄅㄨㄐㄕㄩㄈㄧㄐㄐㄆㄏㄓㄅㄧㄧㄓㄈㄈㄨㄡㄉㄍㄖㄌㄇㄈㄊㄇㄌㄅㄓㄍㄩㄘㄑㄒㄔㄉㄐㄧㄍㄓㄩㄧㄩㄧㄊㄩㄊㄧㄉㄨㄦㄍㄞㄓㄧㄏㄒㄐㄌㄓㄧㄊㄏㄌㄖㄇㄍㄖㄐㄒㄓㄔㄌㄏㄋㄜㄌㄐㄐㄊㄏㄊㄅㄨㄐㄩㄅㄐㄐㄅㄒㄐㄐㄊㄐㄊㄜㄜㄎㄏㄨㄕㄌㄐㄆㄌㄆㄕㄈㄢㄓㄆㄑㄑㄅㄉㄌㄑㄐㄐㄊㄧㄩㄑㄌㄧㄓㄎㄉㄎㄕㄑㄐㄧㄧㄐㄗㄌㄉㄑㄔㄍㄐㄐㄧㄗㄐㄕㄧㄔㄇㄖㄢㄑㄊㄏㄊㄜㄐㄇㄈㄔㄊㄧㄏㄩㄆㄎㄇㄏㄧㄔㄨㄐㄉㄘㄈㄏㄧㄩㄒㄨㄕㄏㄔㄊㄒㄖㄌㄐㄍㄐㄙㄏㄘㄘㄧㄧㄧㄐㄌㄊㄎㄊㄊㄧㄊㄇㄒㄍㄊㄔㄐㄊㄓㄠㄧㄧㄡㄔㄓㄌㄩㄌㄅㄕㄓㄩㄨㄐㄧㄊㄙㄐㄧㄏㄅㄧㄙㄏㄈㄐㄌㄧㄍㄐㄒㄒㄊㄇㄗㄩㄧㄌㄊㄒㄒㄧㄆㄕㄌㄒㄧㄐㄗㄩㄓㄧㄧㄆㄋㄏㄇㄧㄇㄉㄩㄩㄌㄅㄌㄏㄌㄕㄩㄧㄍㄑㄌㄌㄋㄐㄐㄩㄇㄕㄡㄧㄘㄅㄓㄍㄉㄌㄧㄒㄧㄌㄔㄑㄩㄒㄊㄙㄓㄦㄍㄒㄏㄓㄍㄌㄏㄨㄅㄌㄐㄍㄜㄩㄒㄊㄨㄑㄇㄢㄎㄅㄆㄑㄔㄍㄩㄙㄏㄏㄜㄍㄑㄘㄇㄨㄧㄧㄨㄌㄐㄧㄐㄏㄧㄧㄓㄌㄌㄐㄐㄩㄌㄏㄓㄧㄏㄇㄍㄕㄌㄐㄌㄐㄒㄘㄐㄐㄧㄘㄌㄧㄘㄐㄆㄘㄆㄓㄐㄓㄐㄇㄇㄩㄌㄔㄐㄌㄋㄑㄌㄐㄐㄐㄌㄒㄒㄐㄇㄌㄕㄓㄌㄐㄑㄌㄧㄘㄇㄇㄏㄔㄈㄇㄇㄈㄆㄑㄑㄇㄈㄒㄌㄑㄇㄔㄈㄈㄑㄇㄇㄇㄇㄏㄇㄗㄋㄈㄏㄏㄐㄍㄊㄊㄏㄏㄎㄏㄕㄌㄋㄔㄏㄏㄧㄑㄉㄒㄊㄇㄇㄑㄉㄔㄧㄉㄧㄒㄧㄑㄇㄧㄑㄩㄌㄉㄉㄘㄧㄧㄧㄉㄢㄓㄉㄘㄧㄇㄓㄧㄉㄌㄓㄈㄈㄈㄇㄇㄩㄘㄑㄔㄨㄓㄓㄇㄠㄅㄊㄅㄩㄔㄊㄉㄇㄋㄉㄗㄍㄍㄉㄈㄊㄩㄆㄔㄍㄑㄩㄊㄊㄕㄕㄈㄈㄨㄅㄉㄊㄓㄑㄕㄕㄧㄕㄊㄨㄐㄐㄏㄐㄧㄊㄙㄒㄒㄧㄌㄅㄧㄑㄏㄨㄨㄏㄒㄜㄓㄒㄨㄓㄋㄋㄑㄓㄐㄗㄐㄐㄑㄐㄔㄔㄔㄏㄧㄧㄒㄅㄗㄒㄔㄔㄧㄐㄊㄌㄌㄔㄑㄒㄎㄋㄐㄧㄔㄩㄩㄔㄧㄋㄗㄗㄑㄩㄧㄡㄜㄨㄧㄘㄗㄉㄔㄐㄧㄔㄔㄏㄧㄐㄌㄅㄊㄗㄧㄩㄔㄑㄨㄌㄆㄍㄆㄧㄌㄌㄍㄎㄉㄌㄉㄌㄍㄎㄍㄑㄅㄍㄩㄔㄏㄐㄒㄩ龦龧龨龩ㄓ龫ㄨ龭龮龯ㄗ龱龲龳龴ㄕ龶龷龸龹龺ㄌ龼龽龾龿鿀鿁鿂ㄕㄌ鿅鿆ㄓ鿈鿉鿊鿋ㄌㄍㄊㄇ鿐鿑鿒鿓ㄍㄉ鿖鿗鿘鿙鿚鿛鿜鿝鿞鿟鿠鿡鿢鿣鿤鿥鿦鿧鿨鿩鿪ㄠㄊㄋ鿮鿯ㄏㄅㄌㄊㄉㄓㄌㄢㄊㄇㄇㄅㄐ鿽ㄌㄒ",pair52="丟丢並并乾干亂乱亙亘亞亚佇伫佈布佔占併并來来侖仑侶侣侷局俁俣係系俔伣俠侠俬私俱具倀伥倆俩倈俫倉仓個个們们倖幸倣仿倫伦偉伟側侧偵侦偽伪傑杰傖伧傘伞備备傢家傭佣傯偬傳传傴伛債债傷伤傾倾僂偻僅仅僇戮僉佥僑侨僕仆僞伪僤𫢸僥侥僨偾僱雇價价儀仪儂侬億亿儈侩儉俭儐傧儔俦儕侪儘尽償偿優优儲储儷俪儸㑩儺傩儻傥儼俨兇凶兌兑兒儿兗兖內内兩两冊册冪幂凈净凍冻凜凛凱凯別别刪删剄刭則则剋克剎刹剗刬剛刚剝剥剮剐剴剀創创剷铲劃划劇剧劉刘劊刽劌刿劍剑劏㓥劑剂劚㔉勁劲動动勗勖務务勛勋勝胜勞劳勢势勣𪟝勩勚勱劢勳勋勵励勸劝勻匀匭匦匯汇匱匮區区協协卹恤卻却厙厍厠厕厭厌厲厉厴厣參参叄叁叢丛吒咤吢吣吳吴吶呐呂吕咷啕咼呙員员唄呗唚吣唸念問问啓启啞哑啟启啢唡喎㖞喚唤喨亮喪丧喫吃喬乔單单喲哟嗆呛嗇啬嗊唝嗎吗嗚呜嗩唢嗶哔嘆叹嘍喽嘔呕嘖啧嘗尝嘜唛嘩哗嘮唠嘯啸嘰叽嘵哓嘸呒嘽啴噁𫫇噓嘘噚㖊噝咝噠哒噥哝噦哕噯嗳噲哙噴喷噸吨噹当嚀咛嚇吓嚌哜嚐尝嚕噜嚙啮嚥咽嚦呖嚨咙嚮向嚲亸嚳喾嚴严嚶嘤囀啭囁嗫囂嚣囅冁囈呓囉啰囍禧囑嘱囓啮囪囱圇囵國国圍围園园圓圆圖图團团垵埯埡垭埨𫭢埰采執执堅坚堊垩堖垴堝埚堯尧報报場场塊块塋茔塏垲塒埘塗涂塚冢塢坞塤埙塵尘塸𫭟塹堑塿𪣻墊垫墜坠墠𫮃墮堕墳坟墶垯墻墙墾垦壇坛壋垱壎埙壓压壘垒壙圹壚垆壜坛壞坏壟垄壠垅壢坜壩坝壪塆壯壮壺壶壼壸壽寿夠够夢梦夥伙夾夹奐奂奧奥奩奁奪夺奬奖奮奋奼姹妝妆姊姐姍姗姦奸姪侄娙𫰛娛娱婁娄婦妇婭娅媧娲媯妫媼媪媽妈嫋袅嫗妪嫵妩嫻娴嫿婳嬀妫嬃媭嬈娆嬋婵嬌娇嬙嫱嬝袅嬡嫒嬤嬷嬪嫔嬰婴嬸婶孃娘孌娈孫孙學学孿孪宮宫寢寝實实寧宁審审寫写寬宽寵宠寶宝尅克將将專专尋寻對对導导尷尴屆届屍尸屓屃屜屉屢屡層层屨屦屬属岡冈峴岘島岛峽峡崍崃崑昆崗岗崙仑崢峥崬岽嵐岚嵽𫶇嶁嵝嶄崭嶇岖嶔嵚嶗崂嶠峤嶢峣嶧峄嶨峃嶮崄嶴岙嶸嵘嶺岭嶼屿巋岿巒峦巔巅巖岩巘𪩘巰巯帥帅師师帳帐帶带幀帧幃帏幗帼幘帻幟帜幣币幫帮幬帱幹干幾几庫库廁厕廂厢廄厩廈厦廎庼廚厨廝厮廞𫷷廟庙廠厂廡庑廢废廣广廩廪廬庐廳厅廻回弒弑弔吊弳弪張张強强彄𫸩彆别彈弹彌弥彎弯彙汇彞彝彠彟彥彦彿佛後后徑径從从徠徕復复徬彷徵征徹彻恆恒恥耻悅悦悞悮悳德悵怅悶闷悽凄惡恶惱恼惲恽惻恻愛爱愜惬愨悫愴怆愷恺愾忾慄栗慇殷態态慍愠慘惨慚惭慟恸慣惯慤悫慪怄慫怂慮虑慳悭慶庆慼戚慾欲憂忧憊惫憐怜憑凭憒愦憖慭憚惮憤愤憫悯憮怃憲宪憶忆懃勤懇恳應应懌怿懍懔懞蒙懟怼懣懑懨恹懮忧懲惩懶懒懷怀懸悬懺忏懼惧懾慑戀恋戇戆戔戋戧戗戩戬戰战戱戯戲戏戶户拋抛挩捝挾挟捨舍捫扪捲卷掃扫掄抡掗挜掙挣掛挂採采揀拣揚扬換换揮挥搆构損损搖摇搗捣搥捶搧扇搨拓搵揾搶抢搾榨摀捂摑掴摜掼摟搂摯挚摳抠摶抟摺折摻掺撈捞撏挦撐撑撓挠撚捻撝㧑撟挢撢掸撣掸撥拨撫抚撲扑撳揿撻挞撾挝撿捡擁拥擄掳擇择擊击擋挡擓㧟擔担據据擠挤擣捣擬拟擯摈擰拧擱搁擲掷擴扩擷撷擺摆擻擞擼撸擾扰攄摅攆撵攏拢攔拦攖撄攙搀攛撺攜携攝摄攢攒攣挛攤摊攪搅攬揽敗败敘叙敵敌數数斂敛斃毙斆敩斕斓斬斩斷断於于昇升時时晉晋晛𬀪晝昼暈晕暉晖暐𬀩暘旸暢畅暫暂暱昵曄晔曆历曇昙曉晓曏向曖暧曠旷曨昽曬晒書书會会朧胧東东枒丫柵栅桿杆梔栀梘枧梜𬂩條条梟枭梲棁棄弃棖枨棗枣棟栋棡㭎棧栈棲栖棶梾椏桠楊杨楓枫楨桢業业極极榖谷榪杩榮荣榲榅榿桤構构槍枪槓杠槖橐槤梿槧椠槨椁槳桨樁桩樂乐樅枞樑梁樓楼標标樞枢樣样樸朴樹树樺桦橈桡橋桥機机橢椭橫横檁檩檉柽檔档檜桧檝楫檟槚檢检檣樯檮梼檯台檳槟檸柠檻槛櫃柜櫍𬃊櫓橹櫚榈櫛栉櫝椟櫞橼櫟栎櫥橱櫧槠櫨栌櫪枥櫫橥櫬榇櫱蘖櫳栊櫸榉櫺棂櫻樱欄栏權权欏椤欒栾欓𣗋欖榄欞棂欵款欽钦歎叹歐欧歛敛歟欤歡欢歲岁歷历歸归歿殁殘残殞殒殤殇殨㱮殫殚殮殓殯殡殰㱩殲歼殺杀殼壳毀毁毆殴毬球毿毵氂牦氈毡氌氇氣气氫氢氬氩氳氲氹凼氾泛汎泛汙污決决沍冱沒没沖冲況况洩泄洶汹浹浃浿𬇙涇泾涼凉淒凄淚泪淥渌淨净淪沦淵渊淶涞淺浅渙涣減减渢沨渦涡測测渾浑湊凑湋𣲗湞浈湧涌湯汤溈沩準准溝沟溫温溮浉溳涢溼湿滄沧滅灭滌涤滎荥滬沪滯滞滲渗滷卤滸浒滻浐滾滚滿满漁渔漊溇漍𬇹漚沤漢汉漣涟漬渍漲涨漵溆漸渐漿浆潁颍潑泼潔洁潕𣲘潙沩潛潜潤润潯浔潰溃潷滗潿涠澀涩澆浇澇涝澐沄澗涧澠渑澤泽澦滪澩泶澫𬇕澮浍澱淀濁浊濃浓濆𣸣濕湿濘泞濚溁濜浕濟济濤涛濫滥濬浚濰潍濱滨濺溅濼泺濾滤瀂澛瀅滢瀆渎瀇㲿瀉泻瀋沈瀏浏瀕濒瀘泸瀝沥瀟潇瀠潆瀦潴瀧泷瀨濑瀰弥瀲潋瀾澜灃沣灄滠灑洒灕漓灘滩灝灏灠漤灣湾灤滦灧滟災灾為为烏乌烴烃無无煉炼煒炜煙烟煢茕煥焕煩烦煬炀煱㶽熅煴熒荧熗炝熰𬉼熱热熲颎熾炽燀𬊤燁烨燄焰燈灯燉炖燐磷燒烧燖𬊈燙烫燜焖營营燦灿燬毁燭烛燴烩燶㶶燻熏燼烬燾焘燿耀爍烁爐炉爛烂爭争爲为爺爷爾尔牀床牆墙牋笺牘牍牽牵犖荦犢犊犧牺狀状狹狭狽狈猙狰猶犹猻狲獁犸獃呆獄狱獅狮獎奖獨独獪狯獫猃獮狝獰狞獱㺍獲获獵猎獷犷獸兽獺獭獻献獼猕玀猡現现琺珐琿珲瑋玮瑒玚瑣琐瑤瑶瑩莹瑪玛瑯琅瑲玱璉琏璊𫞩璕𬍤璗𬍡璡琎璣玑璦瑷璫珰環环璵玙璽玺瓅𬍛瓊琼瓏珑瓔璎瓚瓒瓛𤩽甌瓯甕瓮產产産产畝亩畢毕畫画異异當当疇畴疊叠痀佝痙痉痠酸痾疴瘂痖瘋疯瘍疡瘓痪瘞瘗瘡疮瘧疟瘮瘆瘲疭瘺瘘瘻瘘療疗癆痨癇痫癉瘅癒愈癘疠癟瘪癡痴癢痒癤疖癥症癧疬癩癞癬癣癭瘿癮瘾癰痈癱瘫癲癫發发皁皂皚皑皰疱皸皲皺皱盃杯盜盗盞盏盡尽監监盤盘盧卢盪荡眞真眥眦眾众睍𪾢睏困睜睁睞睐睪睾瞇眯瞘眍瞜䁖瞞瞒瞭了瞶瞆瞼睑矓眬矚瞩矯矫砲炮硏研硜硁硤硖硨砗硯砚碩硕碭砀碸砜確确碼码磑硙磚砖磣碜磧碛磯矶磽硗磾䃅礄硚礆硷礎础礐𬒈礙碍礡礴礦矿礪砺礫砾礬矾礮炮礱砻祕秘祿禄禍祸禎祯禕祎禡祃禦御禪禅禮礼禰祢禱祷禿秃秈籼稅税稈秆稏䅉稜棱稟禀種种稱称穀谷穇䅟穌稣積积穎颖穠秾穡穑穢秽穩稳穫获穭稆窩窝窪洼窮穷窯窑窵窎窶窭窺窥竄窜竅窍竇窦竈灶竊窃竪竖競竞筆笔筍笋筧笕筴䇲箇个箋笺箎篪箏筝箝钳節节範范築筑篋箧篔筼篢𬕂篤笃篩筛篳筚簀箦簆筘簍篓簞箪簡简簣篑簫箫簷檐簹筜簽签簾帘籃篮籌筹籐藤籙箓籛篯籜箨籟籁籠笼籤签籩笾籪簖籬篱籮箩籲吁粧妆粵粤糝糁糞粪糧粮糰团糲粝糴籴糶粜糹纟糾纠紀纪紂纣紃𬘓約约紅红紆纡紇纥紈纨紉纫紋纹納纳紐纽紓纾純纯紕纰紖纼紗纱紘纮紙纸級级紛纷紜纭紝纴紞𬘘紡纺紬䌷紮扎細细紱绂紲绁紳绅紵纻紹绍紺绀紼绋紿绐絀绌終终絃弦組组絅䌹絆绊絎绗結结絕绝絛绦絝绔絞绞絡络絢绚給给絨绒絪𬘡絰绖統统絲丝絳绛絶绝絹绢絺𫄨綁绑綃绡綄𬘫綆绠綈绨綉绣綌绤綎𬘩綏绥綐䌼綑捆經经綖𫄧綜综綝𬘭綞缍綠绿綡𫟅綢绸綣绻綧𬘯綪𬘬綫线綬绶維维綯绹綰绾綱纲網网綳绷綴缀綵彩綸纶綹绺綺绮綻绽綽绰綾绫綿绵緄绲緇缁緊紧緋绯緑绿緒绪緓绬緔绱緗缃緘缄緙缂線线緝缉緞缎締缔緡缗緣缘緦缌編编緩缓緬缅緯纬緱缑緲缈練练緶缏緹缇緻致縈萦縉缙縊缢縋缒縐绉縑缣縕缊縗缞縛缚縝缜縞缟縟缛縣县縧绦縫缝縭缡縮缩縯𬙂縱纵縲缧縳䌸縴纤縵缦縶絷縷缕縹缥總总績绩繃绷繅缫繆缪繒缯織织繕缮繚缭繞绕繡绣繢缋繩绳繪绘繫系繭茧繮缰繯缳繰缲繳缴繶𫄷繸䍁繹绎繻𦈡繼继繽缤繾缱繿䍀纁𫄸纆𬙊纈缬纊纩續续纍累纏缠纓缨纔才纕𬙋纖纤纘缵纜缆缽钵罃䓨罈坛罌罂罎坛罣挂罰罚罵骂罷罢羅罗羆罴羈羁羋芈羣群羥羟羨羡義义羶膻習习翫玩翬翚翹翘翺翱翽翙耬耧耮耢聖圣聞闻聯联聰聪聲声聳耸聵聩聶聂職职聹聍聽听聾聋肅肃脅胁脈脉脛胫脣唇脫脱脹胀腎肾腖胨腡脶腦脑腫肿腳脚腸肠膃腽膕腘膚肤膞䏝膠胶膢𦝼膩腻膽胆膾脍膿脓臉脸臍脐臏膑臘腊臚胪臟脏臠脔臢臜臥卧臨临臺台與与興兴舉举舊旧舖铺艙舱艤舣艦舰艫舻艱艰艷艳芻刍苎苧苧苎茲兹荊荆荳豆莊庄莖茎莢荚莧苋菓果華华菸烟萇苌萊莱萬万萵莴葉叶葒荭著着葤荮葦苇葯药葷荤蒍𫇭蒐搜蒓莼蒔莳蒞莅蒼苍蓀荪蓆席蓋盖蓮莲蓯苁蓽荜蔄𬜬蔔卜蔞蒌蔣蒋蔥葱蔦茑蔭荫蔴麻蔿𫇭蕁荨蕆蒇蕎荞蕒荬蕓芸蕕莸蕘荛蕢蒉蕩荡蕪芜蕭萧蕷蓣薀蕰薈荟薊蓟薌芗薑姜薔蔷薘荙薟莶薦荐薩萨薳䓕薴苧薺荠藉借藍蓝藎荩藝艺藥药藪薮藭䓖藴蕴藶苈藷薯藹蔼藺蔺蘀萚蘄蕲蘆芦蘇苏蘊蕴蘋苹蘚藓蘞蔹蘢茏蘭兰蘺蓠蘿萝虆蔂虉𬟁處处虛虚虜虏號号虧亏虯虬蛺蛱蛻蜕蜆蚬蝀𬟽蝕蚀蝟猬蝦虾蝨虱蝸蜗螄蛳螞蚂螢萤螮䗖螻蝼螿螀蟄蛰蟈蝈蟎螨蟣虮蟬蝉蟯蛲蟲虫蟶蛏蟻蚁蠅蝇蠆虿蠍蝎蠐蛴蠑蝾蠔蚝蠟蜡蠣蛎蠧蠹蠨蟏蠱蛊蠶蚕蠻蛮衆众衊蔑術术衚胡衛卫衝冲袞衮袴绔裊袅裏里補补裝装裡里製制複复褌裈褘袆褲裤褳裢褸褛褻亵襀𫌀襇裥襏袯襖袄襝裣襠裆襤褴襪袜襬䙓襯衬襲袭襴襕覈核見见覎觃規规覓觅視视覘觇覡觋覥觍覦觎親亲覬觊覯觏覲觐覷觑覺觉覽览覿觌觀观觴觞觶觯觸触訁讠訂订訃讣計计訊讯訌讧討讨訏𬣙訐讦訒讱訓训訕讪訖讫託托記记訛讹訝讶訟讼訢䜣訣诀訥讷訩讻訪访設设許许訴诉訶诃診诊註注証证詁诂詆诋詎讵詐诈詒诒詔诏評评詖诐詗诇詘诎詛诅詝𬣞詞词詠咏詡诩詢询詣诣試试詩诗詪𬣳詫诧詬诟詭诡詮诠詰诘話话該该詳详詵诜詷𫍣詼诙詿诖誄诔誅诛誆诓誇夸誌志認认誑诳誒诶誕诞誘诱誚诮語语誠诚誡诫誣诬誤误誥诰誦诵誨诲說说説说誰谁課课誶谇誹诽誼谊誾訚調调諂谄諄谆談谈諉诿請请諍诤諏诹諑诼諒谅諓𬣡論论諗谂諛谀諜谍諝谞諞谝諟𬤊諡谥諢诨諤谔諦谛諧谐諫谏諭谕諮谘諱讳諲𬤇諳谙諴𫍯諶谌諷讽諸诸諺谚諼谖諾诺謀谋謁谒謂谓謄誊謅诌謊谎謎谜謏𫍲謐谧謔谑謖谡謗谤謙谦謚谥講讲謝谢謠谣謡谣謨谟謫谪謬谬謭谫謳讴謹谨謾谩譁哗譅䜧證证譎谲譏讥譓𬤝譖谮識识譙谯譚谭譜谱譞𫍽譟噪譫谵譯译議议譴谴護护譸诪譽誉譾谫讀读變变讋詟讌䜩讎雠讒谗讓让讕谰讖谶讚赞讜谠讞谳豈岂豎竖豐丰豔艳豬猪豶豮貍狸貓猫貙䝙貝贝貞贞貟贠負负財财貢贡貧贫貨货販贩貪贪貫贯責责貯贮貰贳貲赀貳贰貴贵貶贬買买貸贷貺贶費费貼贴貽贻貿贸賀贺賁贲賂赂賃赁賄贿賅赅資资賈贾賊贼賑赈賒赊賓宾賕赇賙赒賚赉賜赐賞赏賠赔賡赓賢贤賣卖賤贱賦赋賧赕質质賫赍賬账賭赌賰䞐賴赖賵赗賸剩賺赚賻赙購购賽赛賾赜贄贽贅赘贇赟贈赠贊赞贋赝贍赡贏赢贐赆贓赃贔赑贖赎贗赝贛赣贜赃赬赪趕赶趙赵趨趋趲趱跡迹跤交跼局踐践踡蜷踰逾踴踊蹌跄蹕跸蹟迹蹣蹒蹤踪蹧糟蹺跷躂跶躉趸躊踌躋跻躍跃躑踯躒跞躓踬躕蹰躚跹躡蹑躥蹿躦躜躪躏軀躯車车軋轧軌轨軍军軏𫐄軑轪軒轩軔轫軛轭軝𬨂軟软軤轷軫轸軲轱軸轴軹轵軺轺軻轲軼轶軾轼較较輄𨐈輅辂輇辁輈辀載载輊轾輋𪨶輒辄輓挽輔辅輕轻輗𫐐輛辆輜辎輝辉輞辋輟辍輥辊輦辇輩辈輪轮輬辌輮𫐓輯辑輳辏輶𬨎輸输輻辐輾辗輿舆轀辒轂毂轄辖轅辕轆辘轉转轍辙轎轿轔辚轝舆轟轰轡辔轢轹轤轳辦办辭辞辮辫辯辩農农迴回逕迳這这連连週周進进遊游運运過过達达違违遙遥遜逊遞递遠远適适遯遁遲迟遷迁選选遺遗遼辽邁迈還还邇迩邊边邏逻邐逦郟郏郵邮鄆郓鄉乡鄒邹鄔邬鄖郧鄧邓鄩𬩽鄭郑鄰邻鄲郸鄳𫑡鄴邺鄶郐鄺邝酇酂酈郦醃腌醖酝醜丑醞酝醫医醬酱醱酦醲𬪩醼宴釀酿釁衅釃酾釅酽釋释釐厘釒钅釓钆釔钇釕钌釗钊釘钉釙钋針针釣钓釤钐釦扣釧钏釩钒釴𬬩釵钗釷钍釹钕釺钎釿𬬱鈀钯鈁钫鈃钘鈄钭鈇𫓧鈈钚鈉钠鈍钝鈎钩鈐钤鈑钣鈒钑鈔钞鈕钮鈞钧鈣钙鈥钬鈦钛鈧钪鈮铌鈰铈鈳钶鈴铃鈷钴鈸钹鈹铍鈺钰鈽钸鈾铀鈿钿鉀钾鉅钜鉈铊鉉铉鉊𬬿鉋铇鉍铋鉑铂鉕钷鉗钳鉚铆鉛铅鉝𫟷鉞钺鉢钵鉤钩鉥𬬸鉦钲鉧𬭁鉨鿭鉬钼鉭钽鉮𬬹鉶铏鉷𫟹鉸铰鉺铒鉻铬鉿铪銀银銃铳銅铜銈𫓯銍铚銑铣銓铨銖铢銘铭銚铫銛铦銜衔銠铑銣铷銥铱銦铟銨铵銩铥銪铕銫铯銬铐銱铞銲焊銳锐銶𨱇銷销銹锈銻锑銼锉鋁铝鋃锒鋅锌鋇钡鋌铤鋏铗鋐𬭎鋒锋鋗𫓶鋙铻鋝锊鋟锓鋣铘鋤锄鋥锃鋦锔鋨锇鋩铓鋪铺鋭锐鋮铖鋯锆鋰锂鋱铽鋶锍鋸锯鋹𬬮鋼钢錀𬬭錁锞錄录錆锖錇锫錈锩錏铔錐锥錒锕錕锟錘锤錙锱錚铮錛锛錞𬭚錟锬錠锭錡锜錢钱錤𫓹錦锦錨锚錩锠錫锡錮锢錯错録录錳锰錶表錸铼鍀锝鍁锨鍃锪鍆钔鍇锴鍈锳鍊炼鍋锅鍍镀鍔锷鍘铡鍚钖鍛锻鍠锽鍤锸鍥锲鍩锘鍬锹鍭𬭤鍰锾鍵键鍶锶鍺锗鍾钟鎂镁鎄锿鎇镅鎊镑鎓𬭩鎔镕鎖锁鎗枪鎘镉鎚锤鎛镈鎝𨱏鎡镃鎢钨鎣蓥鎦镏鎧铠鎩铩鎪锼鎬镐鎮镇鎰镒鎲镋鎳镍鎵镓鎶鿔鎸镌鎿镎鏃镞鏇镟鏈链鏌镆鏍镙鏏𬭬鏐镠鏑镝鏗铿鏘锵鏜镗鏝镘鏞镛鏟铲鏡镜鏢镖鏤镂鏨錾鏰镚鏵铧鏷镤鏹镪鏺䥽鏻𬭸鏽锈鐃铙鐄𨱑鐇𫔍鐋铴鐍𫔎鐏𨱔鐐镣鐒铹鐓镦鐔镡鐘钟鐙镫鐝镢鐠镨鐦锎鐧锏鐨镄鐩𬭼鐫镌鐮镰鐯䦃鐲镯鐳镭鐵铁鐶镮鐸铎鐺铛鐽𫟼鐿镱鑄铸鑈鿭鑊镬鑌镔鑑鉴鑒鉴鑔镲鑕锧鑞镴鑠铄鑣镳鑥镥鑪𬬻鑭镧鑰钥鑱镵鑲镶鑷镊鑹镩鑼锣鑽钻鑾銮鑿凿钁䦆長长門门閂闩閃闪閆闫閈闬閉闭開开閌闶閎闳閏闰閑闲閒闲間间閔闵閘闸閡阂関关閣阁閥阀閧哄閨闺閩闽閫阃閬阆閭闾閱阅閲阅閶阊閹阉閻阎閼阏閽阍閾阈閿阌闃阒闆板闇暗闈闱闉𬮱闊阔闋阕闌阑闍阇闐阗闑𫔶闒阘闓闿闔阖闕阙闖闯闘斗關关闞阚闠阓闡阐闢辟闤阛闥闼阨厄阪坂陘陉陝陕陞升陣阵陰阴陳陈陸陆陽阳隄堤隉陧隊队階阶隑𬮿隕陨際际隤𬯎隨随險险隮𬯀隱隐隴陇隸隶隻只雋隽雖虽雙双雛雏雜杂雞鸡離离難难雲云電电霑沾霢霡霧雾霽霁靂雳靄霭靆叇靈灵靉叆靚靓靜静靦腼靨靥靷纼鞀鼗鞏巩鞝绱鞽鞒韁缰韃鞑韉鞯韋韦韌韧韍韨韓韩韙韪韜韬韞韫韡𮧵韮韭韻韵響响頁页頂顶頃顷項项順顺頇顸須须頊顼頌颂頍𫠆頎颀頏颃預预頑顽頒颁頓顿頔𬱖頗颇領领頜颌頠𬱟頡颉頤颐頦颏頫𫖯頭头頮颒頰颊頲颋頴颕頵𫖳頷颔頸颈頹颓頻频頽颓顆颗題题額额顎颚顏颜顒颙顓颛顔颜顗𫖮願愿顙颡顛颠類类顢颟顥颢顧顾顫颤顬颥顯显顰颦顱颅顳颞顴颧風风颭飐颮飑颯飒颱台颳刮颶飓颸飔颺飏颻飖颼飕飀飗飄飘飆飙飈飚飛飞飠饣飢饥飣饤飥饦飩饨飪饪飫饫飭饬飯饭飲饮飴饴飼饲飽饱飾饰飿饳餃饺餄饸餅饼餉饷養养餌饵餎饹餏饻餑饽餒馁餓饿餕馂餖饾餗𫗧餘余餚肴餛馄餜馃餞饯餡馅館馆餬糊餱糇餳饧餵喂餶馉餷馇餺馎餼饩餽馈餾馏餿馊饁馌饃馍饅馒饈馐饉馑饊馓饋馈饌馔饑饥饒饶饗飨饘𫗴饜餍饞馋饢馕馬马馭驭馮冯馱驮馳驰馴驯馹驲馼𫘜駁驳駃𫘝駉𬳶駐驻駑驽駒驹駓𬳵駔驵駕驾駘骀駙驸駛驶駝驼駟驷駡骂駢骈駪𬳽駭骇駰骃駱骆駸骎駼𬳿駿骏騁骋騂骍騄𫘧騅骓騊𫘦騌骔騍骒騎骑騏骐騑𬴂騖骛騙骗騞𬴃騠𫘨騤骙騧䯄騫骞騭骘騮骝騰腾騱𫘬騵𫘪騶驺騷骚騸骟騾骡驀蓦驁骜驂骖驃骠驄骢驅驱驊骅驌骕驍骁驎𬴊驏骣驕骄驗验驚惊驛驿驟骤驢驴驤骧驥骥驦骦驪骊驫骉骯肮髏髅髒脏體体髕髌髖髋髮发鬀剃鬆松鬍胡鬚须鬢鬓鬥斗鬧闹鬨哄鬩阋鬭斗鬮阄鬱郁鬹鬶魎魉魘魇魚鱼魛鱽魢鱾魨鲀魯鲁魴鲂魷鱿魺鲄鮀𬶍鮁鲅鮃鲆鮆𫚖鮈𬶋鮊鲌鮋鲉鮍鲏鮎鲇鮐鲐鮑鲍鮒鲋鮓鲊鮚鲒鮜鲘鮝鲞鮞鲕鮟𩽾鮠𬶏鮡𬶐鮣䲟鮦鲖鮪鲔鮫鲛鮭鲑鮮鲜鮳鲓鮶鲪鮸𩾃鮺鲝鯀鲧鯁鲠鯇鲩鯉鲤鯊鲨鯒鲬鯔鲻鯕鲯鯖鲭鯛鲷鯝鲴鯡鲱鯢鲵鯤鲲鯧鲳鯨鲸鯪鲮鯫鲰鯰鲶鯴鲺鯷鳀鯻𬶟鯽鲫鯿鳊鰁鳈鰂鲗鰃鳂鰆䲠鰈鲽鰉鳇鰊𬶠鰍鳅鰏鲾鰐鳄鰒鳆鰓鳃鰜鳒鰟鳑鰠鳋鰣鲥鰤𫚕鰥鳏鰧䲢鰨鳎鰩鳐鰭鳍鰮鳁鰱鲢鰲鳌鰳鳓鰵鳘鰶𬶭鰷鲦鰹鲣鰺鲹鰻鳗鰼鳛鰾鳔鱀𬶨鱂鳉鱅鳙鱇𩾌鱈鳕鱉鳖鱒鳟鱔鳝鱖鳜鱗鳞鱘鲟鱚𬶮鱝鲼鱟鲎鱠鲙鱣鳣鱤鳡鱧鳢鱨鲿鱭鲚鱯鳠鱲𫚭鱷鳄鱸鲈鱺鲡鳥鸟鳧凫鳩鸠鳬凫鳲鸤鳳凤鳴鸣鳶鸢鳾䴓鴆鸩鴇鸨鴉鸦鴒鸰鴕鸵鴛鸳鴝鸲鴞鸮鴟鸱鴣鸪鴦鸯鴨鸭鴯鸸鴰鸹鴴鸻鴷䴕鴻鸿鴿鸽鵁䴔鵂鸺鵃鸼鵏𬷕鵐鹀鵑鹃鵒鹆鵓鹁鵜鹈鵝鹅鵟𫛭鵠鹄鵡鹉鵪鹌鵬鹏鵮鹐鵯鹎鵲鹊鵷鹓鵾鹍鶄䴖鶇鸫鶉鹑鶊鹒鶓鹋鶖鹙鶘鹕鶚鹗鶠𬸘鶡鹖鶥鹛鶩鹜鶪䴗鶬鸧鶯莺鶱𬸣鶲鹟鶴鹤鶹鹠鶺鹡鶻鹘鶼鹣鷀鹚鷁鹢鷂鹞鷄鸡鷈䴘鷊鹝鷓鹧鷖鹥鷗鸥鷙鸷鷚鹨鷟𬸦鷥鸶鷦鹪鷫鹔鷭𬸪鷯鹩鷲鹫鷳鹇鷸鹬鷹鹰鷺鹭鷽鸴鷿䴙鸂㶉鸇鹯鸌鹱鸏鹲鸑𬸚鸕鸬鸘鹴鸚鹦鸛鹳鸝鹂鸞鸾鹵卤鹹咸鹺鹾鹼碱鹽盐麗丽麤粗麥麦麩麸麯曲麴麹麵面麼么麽么黃黄黌黉點点黨党黲黪黴霉黶黡黷黩黽黾黿鼋鼇鳌鼈鳖鼉鼍鼕冬鼴鼹齊齐齋斋齎赍齏齑齒齿齔龀齕龁齗龂齘𬹼齙龅齜龇齟龃齠龆齡龄齣出齦龈齧啮齩咬齪龊齬龉齮𬺈齯𫠜齲龋齶腭齷龌齼𬺓龍龙龎厐龐庞龑䶮龔龚龕龛龜龟";
@@ -4846,6 +4982,7 @@ function network52(){
 }
 function preload52(){
  if(saver52||navigator.connection?.saveData)return 0;
+ if(document.hidden)return 1;
  const net=navigator.connection||{};
  return gate38()>=65536||/2g/.test(net.effectiveType||'')?1:net.effectiveType==='3g'||net.type==='cellular'?2:3
 }
@@ -4899,14 +5036,17 @@ function restoreQueue52(){queueLoaded52=true;
  const p=read26('queue52',null);
  if(!p||probe34)return;undo52=null;
  waiting26=Array.isArray(p.ids)?p.ids:[];
- if(p.track===cur?.id){anchor26=p.anchor;insideQueue26=!!p.inside;forecast30=p.forecast||[];for(const id of p.seen||[])roundIds.add(id)}
+ if(p.track===cur?.id){
+  forecast30=p.forecast||[];
+  for(const id of p.seen||[])roundIds.add(id)
+ }
  sync26()
 }
 function waitingSheet26(){
  const box=sheet('待播清單'),lookup=new Map(songs.map(t=>[t.id,t]));
  const manual=waiting26.map(id=>lookup.get(id)).filter(Boolean),tail=cur?upcoming30(true).filter(t=>!waiting26.includes(t.id)):[];
  if(!random&&loop===0&&cur){
-  const q=playQueue(),pos=q.findIndex(t=>t.id===(insideQueue26?anchor26:cur.id));
+  const q=playQueue(),pos=forward84(q);
   tail.splice(0,tail.length,...q.slice(pos+1).filter(t=>!waiting26.includes(t.id)&&t!==cur))
  }
  saveQueue52();
@@ -5182,7 +5322,7 @@ async function auto54(){
   if(why54()||running||old!==saved.get(t.id)||offline54.skip.includes(t.id)||!fits54(t)||!targets54().some(x=>key(t)===key(x)))return;
   const {file,...info}=t;
   await tx(['info','data'],s=>{s('data').put(blob,t.id);s('info').put(info,t.id)},true);
-  saved.set(t.id,info);reason54='已下載 · '+labelFor(t);attempts30.delete(key(t));
+  damaged84.delete(t.id);saved.set(t.id,info);reason54='已下載 · '+labelFor(t);attempts30.delete(key(t));
   if(!moving)draw();if(fastKeys.has(fastPath(t)))listFast()
  }catch(e){reason54=e.name==='QuotaExceededError'?'裝置空間不足':'未完成 · '+labelFor(t);issue30(t,reason54);attempts30.set(key(t),Date.now()+300000)}
  finally{fetch54='';refresh54();plan54(2000)}
