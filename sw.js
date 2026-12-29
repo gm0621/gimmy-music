@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=82, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=83, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const mascots=['rice','cat','goose','star'];
 const entries=mascots.map(id=>root+id+'.html');
@@ -30,7 +30,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'播放器可調整倍速和選擇放大音量，支援搜尋我的歌單、播放清單及收藏。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'修正變速後的聆聽紀錄，改善切歌、音量放大、搜尋及斷線續播。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);

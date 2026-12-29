@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta name="gm-build" content="82"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#165ed4"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=75"><link rel="icon" type="image/png" sizes="192x192" href="./gimmy-192.png?v=75"><meta charset="UTF-8">
+<!doctype html><html lang="zh-Hant"><head><meta name="gm-build" content="83"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#165ed4"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=75"><link rel="icon" type="image/png" sizes="192x192" href="./gimmy-192.png?v=75"><meta charset="UTF-8">
 <script>
 const query=new URLSearchParams(location.search),simulate=query.get('check'),disconnected=query.has('offline');window.gmCheck=simulate==='audio'?1:simulate==='update'?2:0;
 const prefix26='gm.tools.'+(window.gmCheck?'test.':'');
@@ -894,7 +894,7 @@ body.simple67 #sheet .pickerResults button[aria-pressed=true]{background:var(--p
 #sheet #choices .boost82:has(:checked){box-shadow:inset 0 0 0 2px var(--accent52)}
 #sheet #choices .options82{display:flex;align-items:center;justify-content:space-between;color:var(--ink52);background:var(--soft52);padding:14px;border-radius:14px;font-weight:600;margin:14px 0 4px}
 #sheet #choices .options82 span{color:var(--accent52);font-size:15px}
-</style></head><body class="simple67"><div hidden id="pull44" role="status"></div><header><strong><img class="logo71" src="./gimmy-192.png?v=75" width="34" height="34" alt=""><span>Gimmy Music</span> 吉米樂</strong><button id="checkApp" aria-label="檢查更新">V1.081 · 檢查更新</button><button id="install">安裝說明</button>
+</style></head><body class="simple67"><div hidden id="pull44" role="status"></div><header><strong><img class="logo71" src="./gimmy-192.png?v=75" width="34" height="34" alt=""><span>Gimmy Music</span> 吉米樂</strong><button id="checkApp" aria-label="檢查更新">V1.082 · 檢查更新</button><button id="install">安裝說明</button>
 <div id="tabs67" role="navigation" aria-label="音樂分頁" hidden>
  <button data-tab="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/></svg>我的歌單</button>
  <button data-tab="all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="5.8" cy="17.8" rx="3.2" ry="2.7"/><ellipse cx="17.8" cy="15.8" rx="3.2" ry="2.7"/></svg>全部的歌</button>
@@ -1290,8 +1290,13 @@ a.addEventListener('playing',recordStart);
 a.addEventListener('timeupdate',()=>recordPosition());
 a.addEventListener('pause',()=>{if(a.paused)recordPosition(true)});
 a.addEventListener('seeked',()=>recordPosition(true));
-window.addEventListener('pagehide',()=>{recordPosition(true);flushStarts81()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)recordPosition(true)});
+// Commit the latest position before a background tab can be frozen.
+function checkpoint83(){
+ tick44();recordPosition(true);flushStarts81();save44()
+}
+window.addEventListener('pagehide',checkpoint83);
+document.addEventListener('freeze',checkpoint83);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint83()});
 $('resumeHint').onclick=()=>{if(a.paused)toggle()};
 $('clearListening').onclick=()=>{
  if(!confirm((cloud32?.linked()?'清除所有同步裝置的':'清除本機的')+'最近播放、常聽排行與接續位置？收藏和歌單會保留。'))return;
@@ -1368,11 +1373,13 @@ let retryWarm78;
 // Preloads and the recent in-memory cache may refer to the same Blob.
 const audioBudget79=48*1024*1024;
 function trimAudio79(){
+ // Do not evict the prepared next tracks or touch the persistent offline store.
+ const budget=document.hidden?16*1024*1024:audioBudget79;
  let bytes=0;
  for(const blob of buffer30.values())bytes+=blob.size;
  for(const [k,blob] of memory)if(buffer30.get(k)!==blob)bytes+=blob.size;
  for(const [k,blob] of memory){
-  if(bytes<=audioBudget79)break;
+  if(bytes<=budget)break;
   if(buffer30.get(k)===blob)continue;
   memory.delete(k);bytes-=blob.size
  }
@@ -1961,22 +1968,31 @@ let mixQuery82='';
 function renderMixes82(list){
  const term=$('search').value.trim();
  const offline=disconnected||navigator.onLine===false;
+ // A song can occur in many lists. Share its verdict for this draw only.
  const lookup=term?new Map(songs.map(t=>[t.id,t])):null;
+ const hits=new Map();
+ function hit(id){
+  if(!hits.has(id)){
+   const t=lookup.get(id);
+   hits.set(id,!!t&&(!offline||has(t))&&matches(t,term,'any'))
+  }
+  return hits.get(id)
+ }
  let shown=0;
  for(const m of mixes){
   const byName=!term||match52(m.name,term);
-  const hits=byName?[]:m.ids.filter(id=>{
-   const t=lookup.get(id);
-   return t&&(!offline||has(t))&&matches(t,term,'any')
-  });
-  if(!byName&&!hits.length)continue;
+  let countMatches=0;
+  if(!byName){
+   for(const id of m.ids)if(hit(id))countMatches++;
+   if(!countMatches)continue
+  }
   const row=btn('',()=>{
    mixQuery82=term;
    visit('mix',m.id,byName?'':term);
    if(simple67)window.scrollTo(0,0)
   },simple67?'album67':'album');
   if(!simple67&&themes30[m.tone]){row.dataset.tone38='';row.style.setProperty('--mix38',themes30[m.tone][1])}
-  const count=byName?m.ids.length+' 首':'符合 '+hits.length+' 首 · 共 '+m.ids.length+' 首';
+  const count=byName?m.ids.length+' 首':'符合 '+countMatches+' 首 · 共 '+m.ids.length+' 首';
   row.append(mosaic52(m),info(m.name,count),el('span','›'));list.append(row);shown++
  }
  if(!shown)list.append(el('p',term?'找不到符合的清單或歌曲':'建立第一張清單，收錄通勤、運動或睡前想聽的歌。','emptyText67'))
@@ -2200,8 +2216,10 @@ function trackTitle79(){
  $('like').textContent=cur&&cur.liked?'♥':'♡';
  $('like').setAttribute('aria-pressed',String(!!cur?.liked))
 }
+let hiddenChange83=false;
 function trackChanged79(previous,start){
- meta();progress();
+ meta();
+ progress();
  if(!start||!reusableRows79()||!sameRows79(queue()))return draw();
  const old=rendered78.get(previous),row=rendered78.get(cur);
  if(old!==row){
@@ -2211,6 +2229,9 @@ function trackChanged79(previous,start){
    row?.querySelector('.songTarget')?.setAttribute('aria-current','true')
   }
  }
+ // Keep the current row and its accessibility marker accurate even when
+ // hidden. Defer the player labels and effects until the foreground.
+ if(document.hidden){hiddenChange83=true;plan54();return}
  trackTitle79();displaySource();paint38();sync26();plan54();
  if(!simple67)home38();
  transition58()
@@ -2253,7 +2274,7 @@ function patchRows81(list,items,create){
  if(list.contains(focus)&&focus!==document.activeElement)target=focus;
  target?.focus({preventScroll:true})
 }
-function draw(partial=false){cloud32?.drawHandoff44?.();if(moving)moving(false);
+function draw(partial=false){hiddenChange83=false;cloud32?.drawHandoff44?.();if(moving)moving(false);
  const reuse=partial===true&&reusableRows79()&&rowView79.offline===!navigator.onLine&&
   (mode==='all'||simple67&&['mine','fav','mix'].includes(mode))&&queue().length>0;
  clearTimeout(composing78);
@@ -2356,6 +2377,7 @@ function hold38(){
  if(!cur||disconnected||navigator.onLine||cur.file||(has(cur)&&!needed(cur)))return false;
  if(resume38)return true;
  const at=restoreAt||a.currentTime||(journal.resume?.id===cur.id?journal.resume.seconds||0:0);
+ checkpoint83();
  cancelBackoff81();clearStall58();issue30(cur,"離線中斷，等待續播");resume38={track:cur,at,counted};timer38=null;busy=false;
  ++seq;warmId++;cancel38(null);a.pause();releaseSource();
  a.removeAttribute('src');a.load();restoreAt=at;note('連線中斷 · 恢復後從 '+time(at)+' 續播');return true
@@ -2379,6 +2401,7 @@ a.addEventListener('playing',()=>{
  timings38.splice(20);timer38=null
 });
 function choose(t,start=true,skipped=false){
+ tick44();
  const previous=cur;
  preparing81=null;
  cancelBackoff81();
@@ -2408,7 +2431,9 @@ function choose(t,start=true,skipped=false){
 }
 function play(){
  const request=seq,source=url;
- a.play().catch(e=>{
+ const pending=a.play();
+ wakeFX83();
+ pending.catch(e=>{
   if(seq!==request||!url||url!==source)return;
   clearStall58();
   if(e.name==='NotAllowedError')note('已載入，請再按播放');
@@ -2957,7 +2982,10 @@ const autoFailures=new Map(),leadBytes=t=>Math.min(fastLimit,t.size-1);
 const autoOn=()=>!probe34&&$('autoFast').checked&&!window.gmCheck&&!disconnected;
 const canPrepareNow=()=>!document.hidden||(!a.paused&&!a.ended&&!a.error);
 const allowNet35=()=>!saver52&&navigator.onLine&&wifiOK()&&!navigator.connection?.saveData&&($('any35').checked||navigator.connection?.type==='wifi');
-const priorityWait35=()=>busy||loading.size>0||(!a.paused&&(a.seeking||a.readyState<3||a.duration>25&&a.duration-a.currentTime<8));
+function secondsLeft83(){
+ return (a.duration-a.currentTime)/(a.playbackRate||1)
+}
+const priorityWait35=()=>busy||loading.size>0||(!a.paused&&(a.seeking||a.readyState<3||a.duration>25&&secondsLeft83()<8));
 function plan35(){
  const next=new Set(ahead35),mine=new Set(personal.ids);
  const byLast=(x,y)=>logFor(y).last-logFor(x).last;
@@ -3014,6 +3042,7 @@ function fastSelection(){
 }
 function fastUI(){
  $('fastBox').hidden=disconnected||!!window.gmCheck||probe34;
+ if(document.hidden||$('fastBox').hidden||simple67)return;
  $('fastCount').textContent=fastKeys.size+' 首 · '+(usage35/1048576).toFixed(1)+' / 100 MB';
  $('meter35').value=usage35;
  const n=fastSelection().length;
@@ -3065,7 +3094,10 @@ async function autoStep(){
  if(saver52||!autoOn()||!ready35||preparing||!canPrepareNow()||!navigator.onLine)return;
  if(!available||!navigator.serviceWorker?.controller)return;
  if(priorityWait35()||updating30||refreshing||working||running){scheduleAuto(4500);return}
- const todo=fit35(plan35()).filter(t=>!fastKeys.has(fastPath(t))&&(autoFailures.get(key(t))||0)<=Date.now());
+ // In the background, prepare only upcoming tracks. General library
+ // ranking and speculative downloads resume when the screen is visible.
+ const candidates=document.hidden?catalog.filter(t=>ahead35.includes(t.id)&&eligible(t)&&!has(t)):plan35();
+ const todo=fit35(candidates).filter(t=>!fastKeys.has(fastPath(t))&&(autoFailures.get(key(t))||0)<=Date.now());
  const t=todo.find(t=>memory.has(key(t))||buffer30.has(key(t)))||(allowNet35()?todo[0]:null);
  if(!t){if(!document.hidden)fastUI();return}
  const c=new AbortController();autoTransfer=c;preparing=autoRunning=true;fastUI();
@@ -3165,6 +3197,14 @@ $('fastClear').onclick=async()=>{
  try{await lock35(async()=>{await caches.delete(fastStore);fastKeys.clear();usage35=0;saveDates35({})});fastUI();$('fastStatus').textContent='已清除快播。'}
  catch{$('fastStatus').textContent='清除失敗，請稍後再試。'}
 };
+// Render the saved catalog before cache maintenance, network refresh or
+// unpacking artwork. A bounded fallback also runs in throttled background tabs.
+function afterPaint83(task){
+ let done=false;
+ function run(){if(done)return;done=true;clearTimeout(fallback);task()}
+ const fallback=setTimeout(run,180);
+ requestAnimationFrame(()=>{if(!done)setTimeout(run,0)})
+}
 async function start(){
  try{
   db=await openDB();
@@ -3182,13 +3222,16 @@ async function start(){
   catalog=songs.map((s,i)=>({...s,rev:window.gmCheck===2&&i===0?2:1}));
   rebuild();status46();planUpdates30();return
  }
- rebuild();status46();listFast();
+ rebuild();
+ afterPaint83(()=>{status46();listFast()});
  if(disconnected){
   $('management').open=true;$('delta').hidden=$('sync').hidden=true;
   $('switch').href=simulate?'?check=audio':'./';$('switch').textContent='回到線上';
   msg('離線模式 · 只播放本機歌曲');return
  }
- if(navigator.onLine)sync();else msg('離線模式 · 播放已下載的歌曲')
+ if(!navigator.onLine)msg('離線模式 · 播放已下載的歌曲');
+ else if(!songs.length)sync();
+ else afterPaint83(()=>{if(navigator.onLine&&!available&&!refreshing)sync()})
 }
 $('playLibrary').onclick=playLibrary;$('addMine').onclick=()=>picker(personal);renderModes();for(let id of ['mine','all','kept','pending','fav','mix'])$(id).onclick=()=>visit(id);$('clear').onclick=()=>removeLocal(null);$('delta').onclick=async()=>{if(running){cancelled=true;msg('正在停止同步…');return}if(!window.gmCheck&&navigator.onLine)await sync();if(!available&&!window.gmCheck)return msg('請連網後再同步');let todo=songs.filter(needed);if(todo.length)storeSongs(todo);else msg('本機已是最新版本，沒有重複下載')};
 let net=navigator.connection;if(!net||!net.type){$('wifi').disabled=true;$('hint').textContent='此瀏覽器無法判斷 Wi-Fi，請自行確認網路後再下載。'}else{try{$('wifi').checked=localStorage.gmWifi==='1'}catch{}$('wifi').onchange=()=>{try{localStorage.gmWifi=$('wifi').checked?'1':'0';plan54();planArt71()}catch{}};$('hint').textContent='只在確認連上 Wi-Fi 時下載。'}
@@ -3737,7 +3780,15 @@ function prepareMini(){
  for(const ev of ['play','pause','ended','emptied','loadedmetadata'])a.addEventListener(ev,mirror);
  const obs=new MutationObserver(mirror);obs.observe($('track'),{childList:true,subtree:true});obs.observe($('art'),{attributes:true,attributeFilter:['src']});
  document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden){paint38();mirror();progress();sync26()}
+  if(document.hidden){
+   clearDecoded79();trimAudio79();return
+  }
+  if(hiddenChange83){
+   hiddenChange83=false;trackTitle79();displaySource();
+   if(!simple67)home38()
+  }
+  if(artDirty83){artDirty83=false;paintAlbums81(true)}
+  paint38();mirror();progress();sync26()
  });
  for(const ev of ['scroll','resize','focusin','focusout'])window.addEventListener(ev,position,{passive:true});
  new IntersectionObserver(position).observe(full);mirror()
@@ -3758,7 +3809,7 @@ function effect44(){
  return startingEffect82
 }
 async function openEffect82(){
- if(fx44){await fx44.ctx.resume();return fx44}
+ if(fx44){if(fx44.ctx.state!=='running')await fx44.ctx.resume();return fx44}
  const ctx=new (window.AudioContext||window.webkitAudioContext)();
  try{
   // Don't divert native playback into a context that can't start.
@@ -3770,12 +3821,15 @@ async function openEffect82(){
   const dry=ctx.createGain();comp.connect(dry);dry.connect(ctx.destination);
   const meter=ctx.createAnalyser(),trim=ctx.createGain();meter.fftSize=4096;
   const src=ctx.createMediaElementSource(a);src.connect(meter);meter.connect(trim);trim.connect(level);
-  fx44={ctx,filters,level,comp,dry,meter,trim,preset:'原音',balance:false}
+  fx44={ctx,filters,level,comp,dry,meter,trim,preset:'原音',balance:false};
+  ctx.addEventListener('statechange',()=>{
+   if(ctx.state==='interrupted')wakeFX83()
+  })
   return fx44
  }catch(e){ctx.close().catch(()=>{});throw e}
 }
 // Boost is always opt-in for this page. Keep normal playback native until
-// the user enables an effect. Mix over 40 ms so switching can't click.
+// the user enables an effect. Crossfade instead of toggling gain abruptly.
 let boosted82=false,boostPending82=false;
 function boostCurve82(){
  const curve=new Float32Array(4097);
@@ -3785,26 +3839,84 @@ function boostCurve82(){
  }
  return curve
 }
+// Recover the optional effects graph only. An interruption or a foreground
+// event must never start a paused track or replace a user's newer selection.
+let waking83=null;
+function wakeFX83(){
+ const ctx=fx44?.ctx;
+ if(!ctx||a.paused||a.ended)return;
+ if(ctx.state==='running'||ctx.state==='closed'||waking83)return;
+ const token=waking83={};
+ const done=()=>{if(waking83===token)waking83=null};
+ const limit=setTimeout(done,2400);
+ ctx.resume().catch(()=>{}).finally(()=>{clearTimeout(limit);done()})
+}
+// Let the browser idle the graph. Explicit suspension after a pause
+// can stall an attached media element on WebKit when playback restarts.
+window.addEventListener('pageshow',wakeFX83);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeFX83()});
+a.addEventListener('playing',wakeFX83);
+
+// Leave quiet passages at +6 dB. Ease sustained loud peaks down before
+// the existing soft limiter; keep that limiter for unexpected transients.
+function boostLevel83(){
+ const fx=fx44,s=fx?.boost;
+ if(!boosted82||!s?.connected||a.paused||a.seeking||fx.ctx.state!=='running')return;
+ const now=fx.ctx.currentTime;
+ if(now-s.last<.18)return;
+ s.last=now;
+ s.meter.getFloatTimeDomainData(s.samples);
+ let peak=0;
+ for(const v of s.samples)peak=Math.max(peak,Math.abs(v));
+ const target=Math.min(1,Math.max(.55,.42/Math.max(.01,peak)));
+ if(Math.abs(target-s.target)<.025)return;
+ const gain=s.headroom.gain;
+ gain.setTargetAtTime(target,now,target<s.target ? .045 : .85);
+ s.target=target
+}
+function resetBoost83(){
+ const s=fx44?.boost;
+ if(!s?.connected)return;
+ const now=fx44.ctx.currentTime;
+ s.last=-1;s.target=1;
+ const gain=s.headroom.gain;
+ gain.cancelScheduledValues(now);gain.setTargetAtTime(1,now,.05)
+}
+a.addEventListener('loadedmetadata',resetBoost83);
+a.addEventListener('seeked',resetBoost83);
+a.addEventListener('timeupdate',boostLevel83);
 function setBoostMix82(fx,on){
  const {ctx,comp,dry}=fx;
  if(!fx.boost){
+  const meter=ctx.createAnalyser(),headroom=ctx.createGain();
   const shaper=ctx.createWaveShaper(),wet=ctx.createGain();
+  meter.fftSize=4096;
   shaper.curve=boostCurve82();wet.gain.value=0;
-  shaper.connect(wet);wet.connect(ctx.destination);
-  fx.boost={shaper,wet,connected:false}
+  meter.connect(headroom);headroom.connect(shaper);shaper.connect(wet);
+  fx.boost={meter,headroom,shaper,wet,connected:false,target:1,last:-1,samples:new Float32Array(meter.fftSize)}
  }
  const state=fx.boost;
  clearTimeout(state.cleanup);
- if(on&&!state.connected){comp.connect(state.shaper);state.connected=true}
+ if(on&&!state.connected){
+  comp.connect(state.meter);state.wet.connect(ctx.destination);state.connected=true
+ }
  const now=ctx.currentTime;
  for(const [param,value] of [[dry.gain,on?0:1],[state.wet.gain,on?1:0]]){
   const from=param.value;
   param.cancelScheduledValues(now);
-  param.setValueAtTime(from,now);param.linearRampToValueAtTime(value,now+.04)
+  param.setValueAtTime(from,now);param.linearRampToValueAtTime(value,now+.065)
  }
  if(!on)state.cleanup=setTimeout(()=>{
-  if(state.connected){comp.disconnect(state.shaper);state.connected=false}
- },120)
+  if(!state.connected)return;
+  // The audio clock may have stopped during the ramp.
+  if(ctx.currentTime<now+.065){
+   dry.gain.cancelScheduledValues(0);dry.gain.value=1;
+   state.wet.gain.cancelScheduledValues(0);state.wet.gain.value=0
+  }
+  comp.disconnect(state.meter);state.wet.disconnect();state.connected=false;
+  state.headroom.gain.cancelScheduledValues(0);state.headroom.gain.value=1;
+  state.last=-1;state.target=1
+ },145)
 }
 async function changeBoost82(wanted){
  if(boostPending82||wanted===boosted82)return;
@@ -3837,8 +3949,9 @@ function playbackControls82(box){
  for(const rate of rates82){
   const b=btn(rate+'×',()=>{
    if(speed44===rate)return;
-   speed44=rate;
+   tick44();
    a.defaultPlaybackRate=a.playbackRate=rate;
+   speed44=rate83=rate;
    if(tail44)tail44.playbackRate.value=rate;
    write26('speed44',rate);refreshPlayback82()
   });
@@ -3878,7 +3991,7 @@ let decoding44=null,pcm44=null,transition44=false;
 function clearDecoded79(){decoding44=null;pcm44=null}
 async function fadeTick44(){
  if(!fade44||!fx44||!cur||a.paused||!url||ab44.length===2||stopAfter26||sleepAt26||loop===2||document.hidden||a.seeking||a.muted||tail44||fx44.ctx.state!=='running')return;
- const left=(a.duration-a.currentTime)/speed44,k=key(cur);
+ const left=secondsLeft83(),k=key(cur);
  if(!(left>0&&left<fade44+10)||a.duration<fade44*2+1)return;
  const next=upcoming30()[0];if(!next||!(next.file||buffer30.has(key(next))))return;
  if(decoding44?.key!==k){
@@ -3903,12 +4016,12 @@ async function fadeTick44(){
 }
 a.defaultPlaybackRate=a.playbackRate=speed44;
 a.addEventListener('loadedmetadata',()=>{a.playbackRate=speed44});
-a.addEventListener('play',()=>{if(fx44)fx44.ctx.resume().catch(()=>{})});
-a.addEventListener('pause',()=>{if(a.paused)stop44()});
+a.addEventListener('play',wakeFX83);
+a.addEventListener('pause',()=>{if(a.paused){stop44();clearDecoded79()}});
 a.addEventListener('volumechange',()=>{if(a.muted)stop44()});
 a.addEventListener('timeupdate',()=>{
  if(ab44.length===2&&a.currentTime>=ab44[1]&&!a.seeking){a.currentTime=ab44[0];return}
- fadeTick44().catch(stop44)
+ if(fade44&&!document.hidden)fadeTick44().catch(stop44)
 });
 
 let aliases44=read26('labels44',{}),known44=read26('known44',{});
@@ -4168,7 +4281,9 @@ function health44(){
 }
 
 const date44=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+// Listening time is wall time. Completion is measured on the media timeline.
 let history44=read26('days44',{}),last44=null,saveAt44=0,lastTrack44='',played44=0;
+let mediaPlayed83=0,rate83=1;
 // Save just this tab's increments against the latest daily report. Most
 // pause or pagehide events have no unsaved listening time.
 const pendingDays81=new Map();
@@ -4182,7 +4297,7 @@ function record44(){
  const d=new Date(),item=dayItem81(d),h=d.getHours();
  item[1]++;if(h>=5&&h<10)item[2]++;if(h>=7&&h<10||h>=17&&h<20)item[3]++;if(h>=21||h<5)item[4]++;
  if(lastTrack44===cur.id||loop===2)item[6]++;
- lastTrack44=cur.id;played44=0;last44=a.currentTime
+ lastTrack44=cur.id;played44=mediaPlayed83=0;last44=a.currentTime;rate83=a.playbackRate
 }
 function save44(reset=false){
  if(reset!==true&&(!pendingDays81.size||pendingStarts81.length))return;
@@ -4202,18 +4317,22 @@ function save44(reset=false){
 }
 function tick44(){
  if(!cur||probe34||!counted||a.seeking)return;
- const current=a.currentTime,delta=(current-last44)/a.playbackRate;
+ const current=a.currentTime,advance=current-last44,delta=advance/rate83;
  if(last44!=null&&delta>0&&delta<45){
   const item=dayItem81();
-  item[0]+=delta;played44+=delta
+  item[0]+=delta;played44+=delta;mediaPlayed83+=advance
  }
  last44=current;
  if(Date.now()-saveAt44>(document.hidden?30000:15000))save44()
 }
 a.addEventListener('seeking',()=>last44=null);
+a.addEventListener('seeked',()=>{if(counted&&!a.seeking)last44=a.currentTime});
+a.addEventListener('ratechange',()=>{
+ tick44();rate83=a.playbackRate;checkNext58()
+});
 a.addEventListener('timeupdate',tick44);
 a.addEventListener('pause',()=>{tick44();save44()});
-window.addEventListener('pagehide',save44);
+
 function totals44(from,periodKey=""){
  const map=new Map();
  for(const [day,items] of Object.entries(history44))if(day>=from&&day.startsWith(periodKey))for(const [id,data] of Object.entries(items)){
@@ -4434,14 +4553,16 @@ async function readPack80(url,cache){
 }
 // Paint visible rows as each pack arrives. A slow second pack must not
 // block the covers already available in the first pack.
+let artDirty83=false;
 function paintAlbums81(complete){
+ if(document.hidden){artDirty83=true;meta();return}
  const rows=new Map(songs.map(t=>[artKey52(t),t]));
  for(const img of document.querySelectorAll('img[data-art52]')){
   const t=rows.get(img.dataset.art52);
-  if(!t||t.file||!complete&&!albums70.has(albumName70(t)))continue;
+  if(!t||!complete&&(t.file||!albums70.has(albumName70(t))))continue;
   const src=art52(t);if(img.getAttribute('src')!==src)img.src=src
  }
- if(cur&&!cur.file&&(complete||albums70.has(albumName70(cur)))){stamp38='';paint38();meta()}
+ if(cur&&(complete||!cur.file&&albums70.has(albumName70(cur)))){stamp38='';paint38();meta()}
 }
 async function loadAlbums70(){
  if(loadingPacks80||loadedPacks80.size===albumPacks80.length)return;
@@ -4511,6 +4632,7 @@ function needArt71(t){
 }
 function showArt71(t,src){
  const k=artKey52(t);
+ if(document.hidden){artDirty83=true;if(cur&&artKey52(cur)===k)meta();return}
  for(const img of document.querySelectorAll('img[data-art52]'))if(img.dataset.art52===k)img.src=src;
  if(cur&&artKey52(cur)===k){stamp38='';paint38();meta()}
 }
@@ -4613,6 +4735,17 @@ async function embedded78(blob){
  const picture=photo52(new Uint8Array(await blob.slice(0,size).arrayBuffer()));
  if(picture||end===size)return picture
 }
+// Bound decoded thumbnail references. Eviction removes only the memory copy.
+function rememberCover83(k,src){
+ covers52.set(k,src);
+ if(covers52.size<=160)return;
+ const playing=cur&&artKey52(cur);
+ for(const old of covers52.keys()){
+  if(old===playing)continue;
+  covers52.delete(old);checked52.delete(old);
+  if(covers52.size<=160)break
+ }
+}
 const noPicture78=new Set();
 let reading52=false;
 async function process52(){
@@ -4637,7 +4770,7 @@ async function process52(){
     if(db&&!t.file&&t.rev!=null)await tx(['catalog'],s=>s('catalog').put(src,'cover52:'+k),true).catch(()=>{});
     if(src===false)continue
    }
-   covers52.set(k,src);
+   rememberCover83(k,src);
    showArt71(t,src)
   }catch{}
  }
@@ -4652,7 +4785,9 @@ function art52(t){
  if(!t)return coverArt;
  const k=artKey52(t);
  extract52(t);
- const photo=covers52.get(k)||(!t.file&&(albums70.get(albumName70(t))||onlineArt71.get(artEntry71(t))));
+ const embedded=covers52.get(k);
+ if(embedded){covers52.delete(k);covers52.set(k,embedded);return embedded}
+ const photo=!t.file&&(albums70.get(albumName70(t))||onlineArt71.get(artEntry71(t)));
  if(photo)return photo;
  if(!t.file&&!albumsReady70)return coverArt;
  const posterKey=labelFor(t);
@@ -4921,9 +5056,14 @@ function loading58(value){
  if(value==null||value<0)progress58.removeAttribute('value');
  else progress58.value=Math.min(1,value)
 }
-function clearStall58(){clearTimeout(stall58);stall58=0;loading58(null)}
+let stallDeadline83=0;
+function clearStall58(){clearTimeout(stall58);stall58=stallDeadline83=0;loading58(null)}
 function watch58(ms=8500){
- if(!cur||a.paused||a.ended||a.seeking||!url||busy||stall58)return;
+ if(!cur||a.paused||a.ended||a.seeking||!url||busy)return;
+ // A change of network may shorten a pending wait, but never postpone it.
+ const due=performance.now()+ms;
+ if(stall58&&stallDeadline83<=due)return;
+ clearTimeout(stall58);stallDeadline83=due;
  const token=seq,t=cur,at=a.currentTime;
  stallAt58=at;
  loading58(activeStream?.loaded?activeStream.loaded/activeStream.size:-1);
@@ -4936,6 +5076,7 @@ function watch58(ms=8500){
   if(tries58>=2){clearStall58();tries58=0;a.pause();note('播放暫停，請確認連線後按播放重試');return}
   tries58++;note('重新連線 · '+tries58+'/2');
   const pos=a.currentTime||restoreAt||0,wasCounted=counted;
+  checkpoint83();
   if(activeStream?.blob){activeStream.resume=pos;playFull(activeStream);return}
   ++seq;warmId++;cancel38(null);releaseSource();a.pause();a.removeAttribute('src');a.load();
   restoreAt=pos;counted=wasCounted;toggle()
@@ -4944,7 +5085,7 @@ function watch58(ms=8500){
 a.addEventListener('seeked',()=>{if(!a.paused&&a.readyState<3)watch58()});for(const event of ['waiting','stalled'])a.addEventListener(event,()=>watch58());
 for(const event of ['pause','ended','playing','emptied'])a.addEventListener(event,clearStall58);
 function checkNext58(){
- if(!cur||a.paused||a.seeking||a.ended||!Number.isFinite(a.duration)||a.duration-a.currentTime>16||stopAfter26||loop===2)return;
+ if(!cur||a.paused||a.seeking||a.ended||!Number.isFinite(a.duration)||secondsLeft83()>16||stopAfter26||loop===2)return;
  const id=seq+'|'+(waiting26[0]||'')+'|'+random;
  if(id===tailCheck58)return;
  tailCheck58=id;warm()
@@ -4959,13 +5100,13 @@ function network58(){
  if(!navigator.onLine)return;
  reconnect38();
  // A burst of connection changes must not keep postponing recovery.
- if(!a.paused&&a.readyState<3&&!stall58)watch58(4500);
+ if(!a.paused&&a.readyState<3)watch58(4500);
  // Playback resumes immediately. Only speculative work waits for a stable link.
  clearTimeout(networkTimer81);
  const active=seq;
  networkTimer81=setTimeout(()=>{
   if(active!==seq||!navigator.onLine)return;
-  if(!a.paused&&!busy)warm();
+  if(!a.paused&&!busy&&a.readyState>=3)warm();
   plan54()
  },300)
 }
@@ -5059,7 +5200,8 @@ function setQuiet55(t){
  note(quietNow55(t)?'未來 7 天減少推薦這首歌':'已恢復一般推薦')
 }
 function complete55(){
- if(!cur||!counted||probe34||!Number.isFinite(a.duration)||played44*a.playbackRate<a.duration*.8)return;
+ tick44();
+ if(!cur||!counted||probe34||!Number.isFinite(a.duration)||mediaPlayed83<a.duration*.8)return;
  const x=dayItem81();x[7]=(x[7]||0)+1;save44()
 }
 const recent55=n=>totals44(date44(new Date(Date.now()-n*86400000)));
@@ -5693,7 +5835,7 @@ function drawSimple67(list,reuse=false){
 prepareMini();init30();nav52();init65();initSimple67();
  for(const ev of ['pause','playing','ended'])a.addEventListener(ev,home38);
 
-readMixes();init56();if(probe34){a.muted=true;$('syncFoot').textContent='串流測試 · 靜音且略過播放統計'}start();loadAlbums70();
+readMixes();init56();if(probe34){a.muted=true;$('syncFoot').textContent='串流測試 · 靜音且略過播放統計'}start().finally(()=>afterPaint83(loadAlbums70));
 if(!probe34&&!window.gmCheck&&!local)try{cloud32=initCloud32()}catch{ $("syncFoot").textContent="同步暫時無法使用，請先備份本機資料。" }
 function initCloud32(){
 // Per-item registers and per-installation play counters. Merging twice is harmless.
