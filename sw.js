@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=84, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=85, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const mascots=['rice','cat','goose','star'];
 const entries=mascots.map(id=>root+id+'.html');
@@ -30,7 +30,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'修正移除歌曲後的接歌順序與載入時的暫停，改善插播、續播、離線播放和音量穩定性。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'修正讀取失敗後的待播順序、切換歌單時的續播來源和背景聆聽統計，改善連線切換與音量穩定性。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);
