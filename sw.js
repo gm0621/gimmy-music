@@ -1,4 +1,4 @@
-const prefix='gimmy-music-shell-', build=81, version=prefix+'v'+build;
+const prefix='gimmy-music-shell-', build=82, version=prefix+'v'+build;
 const root=new URL('./',self.location.href).href;
 const mascots=['rice','cat','goose','star'];
 const entries=mascots.map(id=>root+id+'.html');
@@ -30,7 +30,7 @@ self.addEventListener('message',e=>{
    }
   }
  }
- if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'改善續播、待播、歌單合併與歌庫同步，補上 16 首封面並平衡歌曲音量。'})
+ if(e.data==='gm-version')e.ports[0]?.postMessage({build,notes:'播放器可調整倍速和選擇放大音量，支援搜尋我的歌單、播放清單及收藏。'})
 });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const n of await caches.keys())if(n.startsWith(prefix)&&n!==version)await caches.delete(n);

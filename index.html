@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta name="gm-build" content="81"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#165ed4"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=75"><link rel="icon" type="image/png" sizes="192x192" href="./gimmy-192.png?v=75"><meta charset="UTF-8">
+<!doctype html><html lang="zh-Hant"><head><meta name="gm-build" content="82"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#165ed4"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=75"><link rel="icon" type="image/png" sizes="192x192" href="./gimmy-192.png?v=75"><meta charset="UTF-8">
 <script>
 const query=new URLSearchParams(location.search),simulate=query.get('check'),disconnected=query.has('offline');window.gmCheck=simulate==='audio'?1:simulate==='update'?2:0;
 const prefix26='gm.tools.'+(window.gmCheck?'test.':'');
@@ -875,7 +875,26 @@ body.simple67 #sheet .pickerResults button[aria-pressed=true]{background:var(--p
  #simpleHead67 h1{font-size:22px}
 }
 
-</style></head><body class="simple67"><div hidden id="pull44" role="status"></div><header><strong><img class="logo71" src="./gimmy-192.png?v=75" width="34" height="34" alt=""><span>Gimmy Music</span> 吉米樂</strong><button id="checkApp" aria-label="檢查更新">V1.080 · 檢查更新</button><button id="install">安裝說明</button>
+/* The player and both settings views share the same playback controls. */
+#stage26 .rail26:has(#fold26) #src26{flex:1;min-width:0;margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center}
+#stage26 #rates82{margin:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;min-width:54px;border-radius:16px;position:relative}
+#stage26 #rates82:before{content:'';position:absolute;inset:6px 0;border-radius:16px;border:1px solid #ffffff47;background:#ffffff0d}
+#stage26 #rates82:after{content:'';border:solid currentColor;border-width:0 1.5px 1.5px 0;padding:2px;transform:translateY(-1px) rotate(45deg)}
+#stage26 #rates82.louder82{color:#99ffdf}
+#stage26 #rates82.louder82:before{border-color:#99ffdf;background:#6affcf19}
+#stage26 #rates82 svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none}
+#stage26 #rates82:not(.louder82) svg{display:none}
+#choices .rates82{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 16px}
+#sheet #choices .rates82 button{flex:1 1 21%;min-width:0;font-size:15px;font-weight:600;line-height:1.25;border-radius:12px;background:var(--soft52);color:var(--ink52);font-variant-numeric:tabular-nums}
+#sheet #choices .rates82 button[aria-pressed=true]{color:white!important;background:#087563!important}
+#sheet #choices .boost82{display:flex;align-items:center;gap:12px;min-height:48px;border-radius:16px;background:var(--soft52);color:var(--ink52);padding:14px;margin:0 0 14px;cursor:pointer}
+#sheet #choices .boost82 input{margin:0;width:22px;height:22px;flex:none;accent-color:var(--accent52)}
+#sheet #choices .boost82 small{font-size:13px;line-height:1.5;margin-top:3px;color:var(--mut52)}
+#sheet #choices .boost82:has(:focus-visible){outline:2px solid var(--accent52)}
+#sheet #choices .boost82:has(:checked){box-shadow:inset 0 0 0 2px var(--accent52)}
+#sheet #choices .options82{display:flex;align-items:center;justify-content:space-between;color:var(--ink52);background:var(--soft52);padding:14px;border-radius:14px;font-weight:600;margin:14px 0 4px}
+#sheet #choices .options82 span{color:var(--accent52);font-size:15px}
+</style></head><body class="simple67"><div hidden id="pull44" role="status"></div><header><strong><img class="logo71" src="./gimmy-192.png?v=75" width="34" height="34" alt=""><span>Gimmy Music</span> 吉米樂</strong><button id="checkApp" aria-label="檢查更新">V1.081 · 檢查更新</button><button id="install">安裝說明</button>
 <div id="tabs67" role="navigation" aria-label="音樂分頁" hidden>
  <button data-tab="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/></svg>我的歌單</button>
  <button data-tab="all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="5.8" cy="17.8" rx="3.2" ry="2.7"/><ellipse cx="17.8" cy="15.8" rx="3.2" ry="2.7"/></svg>全部的歌</button>
@@ -905,7 +924,7 @@ body.simple67 #sheet .pickerResults button[aria-pressed=true]{background:var(--p
 <div id="list"></div>
 <dialog id="stage26" aria-label="全螢幕播放器">
 <div class="inside26"><div id="sceneBar52" hidden></div>
-<div class="rail26"><button id="fold26" aria-label="收合播放器">⌄</button><strong id="src26"></strong><button id="hub26" aria-label="更多功能">☷</button></div>
+<div class="rail26"><button id="fold26" aria-label="收合播放器">⌄</button><strong id="src26"></strong><button id="rates82" aria-haspopup="dialog" title="播放速度與音量"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM15 8q4 4 0 8M18 5q7 7 0 14"/></svg><span id="rateLabel82">1×</span></button><button id="hub26" aria-label="更多功能">☷</button></div>
 <div id="swipe26"><div id="disc26"><div></div></div><div id="arm30" aria-hidden="true"></div></div>
 <div class="rail26"><div class="title26"><h2 id="name26"></h2><span id="artist26"></span></div><button id="love26" aria-label="收藏目前歌曲"></button></div>
 <div><input type="range" value="0" min="0" step="0.1" id="seek26" aria-label="全螢幕播放進度"><div class="rail26"><small id="at26"></small><small id="dur26"></small></div></div>
@@ -1936,12 +1955,51 @@ function tracks({type,id,term,field,order,filter}){
 }
 function el(tag,label,cls){let e=document.createElement(tag);if(label!=null)e.textContent=label;if(cls)e.className=cls;return e}
 function btn(label,fn,cls){let b=el('button',label,cls);b.onclick=fn;return b}
-function visit(type,id=null){
+// Playlist overview search includes the titles and artists of its songs.
+// When only a song matches, open that list with the matching songs in view.
+let mixQuery82='';
+function renderMixes82(list){
+ const term=$('search').value.trim();
+ const offline=disconnected||navigator.onLine===false;
+ const lookup=term?new Map(songs.map(t=>[t.id,t])):null;
+ let shown=0;
+ for(const m of mixes){
+  const byName=!term||match52(m.name,term);
+  const hits=byName?[]:m.ids.filter(id=>{
+   const t=lookup.get(id);
+   return t&&(!offline||has(t))&&matches(t,term,'any')
+  });
+  if(!byName&&!hits.length)continue;
+  const row=btn('',()=>{
+   mixQuery82=term;
+   visit('mix',m.id,byName?'':term);
+   if(simple67)window.scrollTo(0,0)
+  },simple67?'album67':'album');
+  if(!simple67&&themes30[m.tone]){row.dataset.tone38='';row.style.setProperty('--mix38',themes30[m.tone][1])}
+  const count=byName?m.ids.length+' 首':'符合 '+hits.length+' 首 · 共 '+m.ids.length+' 首';
+  row.append(mosaic52(m),info(m.name,count),el('span','›'));list.append(row);shown++
+ }
+ if(!shown)list.append(el('p',term?'找不到符合的清單或歌曲':'建立第一張清單，收錄通勤、運動或睡前想聽的歌。','emptyText67'))
+}
+function backToMixes82(){
+ visit('mix',null,mixQuery82)
+}
+function setSearch82(home){
+ const input=$('search');
+ const label=home?'搜尋清單、歌名或歌手':mode==='mine'?'搜尋我的歌單':mode==='fav'?'搜尋收藏歌曲':mode==='mix'?'搜尋這張清單':'搜尋歌曲';
+ const hint=home?label:mode==='search'&&!simple67?'歌名、歌手、注音或歌單':'搜尋歌名或歌手';
+ if(input.placeholder!==hint)input.placeholder=hint;
+ if(input.getAttribute('aria-label')!==label)input.setAttribute('aria-label',label);
+ $('field').hidden=home;
+ $('find').hidden=false
+}
+function visit(type,id=null,term=''){
+ if(type!=='mix'||!id||mode!=='mix')mixQuery82='';
  const k=mode+'/'+(opened||''),target=type+'/'+(id||'');
  scroll44.set(k,[window.scrollY,$('list').scrollTop]);
  const prev=scroll44.get(target);
  if(prev)requestAnimationFrame(()=>{if(mode===type&&opened===id){window.scrollTo(0,prev[0]);$('list').scrollTop=prev[1]}});
- if(!prev&&type!==mode)window.scrollTo?.(0,0);mode=type;opened=id;filter62={};statusText('');$('search').value='';$('field').value='any';$('list').scrollTop=0;const first=!['youtube','wishes','me','search'].includes(type)&&!playingView&&!url&&!busy&&queue()[0];
+ if(!prev&&type!==mode)window.scrollTo?.(0,0);mode=type;opened=id;filter62={};statusText('');$('search').value=term;$('field').value='any';$('list').scrollTop=0;const first=!['youtube','wishes','me','search'].includes(type)&&!playingView&&!url&&!busy&&queue()[0];
  if(first)choose(first,false);else draw()
 }
 function info(title,artist){
@@ -2208,12 +2266,13 @@ function draw(partial=false){cloud32?.drawHandoff44?.();if(moving)moving(false);
  $('mix').className=mode==='mix'?'active':'';
  $('all').className=['all','kept','pending'].includes(mode)?'active':'';
  $('mine').className=(mode==='mine'||shelfNames[mode])?'active':'';displaySource();paint38();paintDeck();sync26();
+ setSearch82(home);
  if(simple67){plan54();transition58();drawSimple67(list,reuse);return}
  for(const id of ['mine','all','mix','fav'])$(id).setAttribute('aria-pressed',String($(id).className==='active'));
  for(const key of ['youtube','wishes']){$(key).className=mode===key?'active':'';$(key).setAttribute('aria-pressed',String(mode===key))}
  section52();home56();plan54();transition58();if(mode==='me')return;if(mode==='youtube'||mode==='wishes'){showLinks();return}
- const mine=mode==='mine',blank=mine&&!personal.ids.length;
- $('results').hidden=$('find').hidden=home||blank;
+ const mine=mode==='mine',blank=mine&&!personal.ids.length&&!$('search').value.trim();
+ $('results').hidden=home||blank;
  $('homeTools').hidden=!mine;
  $('addMine').hidden=false;
  $('playLibrary').disabled=!whole().length;
@@ -2221,16 +2280,11 @@ function draw(partial=false){cloud32?.drawHandoff44?.();if(moving)moving(false);
  if(blank){showStarter(list);return}
  if(home){
  sub.append(btn('＋ 新增播放清單',()=>nameForm(),'blue'));
- for(const m of mixes){
- const b=btn('',()=>visit('mix',m.id),'album');
- if(themes30[m.tone]){b.dataset.tone38='';b.style.setProperty('--mix38',themes30[m.tone][1])}
- b.append(mosaic52(m),info(m.name,m.ids.length+' 首'),el('span','›'));list.append(b)
- }
- if(!mixes.length)list.append(el('p','建立第一張清單，收錄通勤、運動或睡前想聽的歌。'));
+ renderMixes82(list);
  return
  }
  if(mode==='mix'){
- sub.append(btn('‹ 所有清單',()=>visit('mix')),el('h3',p.name),mosaic52(p),btn((offline54.on.includes(pid54(p))?'離線 '+state54(p):'智慧離線'),panel54),btn('封面與配色',()=>editArt30(p)),btn('＋ 加入歌曲',()=>picker(p),'blue'),btn('重新命名',()=>nameForm(p)),btn('刪除',async()=>{
+ sub.append(btn('‹ 所有清單',backToMixes82),el('h3',p.name),mosaic52(p),btn((offline54.on.includes(pid54(p))?'離線 '+state54(p):'智慧離線'),panel54),btn('封面與配色',()=>editArt30(p)),btn('＋ 加入歌曲',()=>picker(p),'blue'),btn('重新命名',()=>nameForm(p)),btn('刪除',async()=>{
  if(confirm('刪除清單「'+p.name+'」？歌曲和收藏會保留。')&&await change(()=>{mixes=mixes.filter(m=>m.id!==p.id)},p))visit('mix')
  },'danger'))
  }else if(mode==='fav')sub.append(el('h3','我的收藏'));
@@ -2611,15 +2665,14 @@ function results79(items){
  $('run').onclick=()=>startTrack(pickFirst(items))
 }
 function searchRows79(){
- if(!reusableRows79())return draw();
+ if((mode==='mix'&&!selected())||!reusableRows79())return draw();
  const items=queue();
  if(!items.length)return draw();
  if(!simple67){
   if(!sameRows79(items))return draw();
   results79(items);search52()
  }else{
-  const searching=!!$('search').value,p=mode==='mine'?personal:mode==='mix'?selected():null;
-  $('find').hidden=!!p&&!searching&&items.length<8;
+  const searching=!!$('search').value.trim(),p=mode==='mine'?personal:mode==='mix'?selected():null;
   const run=$('simpleHead67').querySelector('.play67');
   const label=searching?'播放結果':'播放全部';
   if(run&&run.textContent!==label)run.textContent=label;
@@ -3689,7 +3742,9 @@ function prepareMini(){
  for(const ev of ['scroll','resize','focusin','focusout'])window.addEventListener(ev,position,{passive:true});
  new IntersectionObserver(position).observe(full);mirror()
 }
-let blob44=null,fx44=null,ab44=[],tail44=null,speed44=read26('speed44',1),fade44=0;
+const rates82=[.5,.75,1,1.25,1.5,1.75,2];
+const savedRate82=read26('speed44',1);
+let blob44=null,fx44=null,ab44=[],tail44=null,speed44=rates82.includes(savedRate82)?savedRate82:1,fade44=0;
 const bands44={'原音':[0,0,0],'流行':[3,1,3],'重低音':[6,0,-1],'人聲':[-2,4,1]};
 function stop44(){
  if(!fx44)return;
@@ -3697,24 +3752,117 @@ function stop44(){
  level.gain.cancelScheduledValues(ctx.currentTime);level.gain.value=1;
  if(tail44){try{tail44.stop()}catch{}tail44=null}
 }
-async function effect44(){
- if(!fx44){
-  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+let startingEffect82=null;
+function effect44(){
+ if(!startingEffect82)startingEffect82=openEffect82().finally(()=>{startingEffect82=null});
+ return startingEffect82
+}
+async function openEffect82(){
+ if(fx44){await fx44.ctx.resume();return fx44}
+ const ctx=new (window.AudioContext||window.webkitAudioContext)();
+ try{
+  // Don't divert native playback into a context that can't start.
+  await ctx.resume();
   const filters=['lowshelf','peaking','highshelf'].map((type,i)=>{const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=[180,1550,6200][i];return f});
   const level=ctx.createGain(),comp=ctx.createDynamicsCompressor();
   comp.threshold.value=0;comp.knee.value=0;comp.ratio.value=1;
-  level.connect(filters[0]);filters[0].connect(filters[1]);filters[1].connect(filters[2]);filters[2].connect(comp);comp.connect(ctx.destination);
+  level.connect(filters[0]);filters[0].connect(filters[1]);filters[1].connect(filters[2]);filters[2].connect(comp);
+  const dry=ctx.createGain();comp.connect(dry);dry.connect(ctx.destination);
   const meter=ctx.createAnalyser(),trim=ctx.createGain();meter.fftSize=4096;
   const src=ctx.createMediaElementSource(a);src.connect(meter);meter.connect(trim);trim.connect(level);
-  fx44={ctx,filters,level,comp,meter,trim,preset:'原音',balance:false}
- }
- await fx44.ctx.resume();return fx44
+  fx44={ctx,filters,level,comp,dry,meter,trim,preset:'原音',balance:false}
+  return fx44
+ }catch(e){ctx.close().catch(()=>{});throw e}
 }
+// Boost is always opt-in for this page. Keep normal playback native until
+// the user enables an effect. Mix over 40 ms so switching can't click.
+let boosted82=false,boostPending82=false;
+function boostCurve82(){
+ const curve=new Float32Array(4097);
+ for(let i=0;i<curve.length;i++){
+  const x=2*i/(curve.length-1)-1,y=2*Math.abs(x);
+  curve[i]=Math.sign(x)*(y<=.72?y:.72+.25*Math.tanh((y-.72)/.25))
+ }
+ return curve
+}
+function setBoostMix82(fx,on){
+ const {ctx,comp,dry}=fx;
+ if(!fx.boost){
+  const shaper=ctx.createWaveShaper(),wet=ctx.createGain();
+  shaper.curve=boostCurve82();wet.gain.value=0;
+  shaper.connect(wet);wet.connect(ctx.destination);
+  fx.boost={shaper,wet,connected:false}
+ }
+ const state=fx.boost;
+ clearTimeout(state.cleanup);
+ if(on&&!state.connected){comp.connect(state.shaper);state.connected=true}
+ const now=ctx.currentTime;
+ for(const [param,value] of [[dry.gain,on?0:1],[state.wet.gain,on?1:0]]){
+  const from=param.value;
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(from,now);param.linearRampToValueAtTime(value,now+.04)
+ }
+ if(!on)state.cleanup=setTimeout(()=>{
+  if(state.connected){comp.disconnect(state.shaper);state.connected=false}
+ },120)
+}
+async function changeBoost82(wanted){
+ if(boostPending82||wanted===boosted82)return;
+ boostPending82=true;refreshPlayback82();
+ try{
+  const fx=wanted?await effect44():fx44;
+  setBoostMix82(fx,wanted);
+  boosted82=wanted
+ }catch{
+  alert('這台裝置暫時無法調整放大音量，請使用裝置音量鍵。')
+ }finally{
+  boostPending82=false;refreshPlayback82()
+ }
+}
+function refreshPlayback82(){
+ const label=speed44+'×',top=$('rates82');
+ $('rateLabel82').textContent=label;
+ top.classList.toggle('louder82',boosted82);
+ top.setAttribute('aria-label','播放速度與音量，目前 '+speed44+' 倍速'+(boosted82?'，音量已放大':''));
+ for(const b of $('choices').querySelectorAll('.rates82 button')){
+  const selected=Number(b.value)===speed44;
+  b.setAttribute('aria-pressed',String(selected));b.classList.toggle('blue',selected)
+ }
+ const check=$('boost82');
+ if(check){check.checked=boosted82;check.disabled=boostPending82}
+}
+function playbackControls82(box){
+ const row=el('div',null,'tiles44 rates82');
+ row.setAttribute('role','group');row.setAttribute('aria-label','播放速度');
+ for(const rate of rates82){
+  const b=btn(rate+'×',()=>{
+   if(speed44===rate)return;
+   speed44=rate;
+   a.defaultPlaybackRate=a.playbackRate=rate;
+   if(tail44)tail44.playbackRate.value=rate;
+   write26('speed44',rate);refreshPlayback82()
+  });
+  b.value=String(rate);row.append(b)
+ }
+ const label=el('label',null,'boost82'),check=el('input'),body=el('span');
+ check.type='checkbox';check.id='boost82';check.autocomplete='off';
+ check.setAttribute('aria-labelledby','boostTitle82');check.setAttribute('aria-describedby','boostNote82');
+ check.onchange=()=>changeBoost82(check.checked);
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+ const title=el('b','放大音量'),desc=el('small','提高約 6 dB，僅本次開啟有效。'+(ios?'若鎖屏後無法播放，請重新開啟吉米樂。':''));
+ title.id='boostTitle82';desc.id='boostNote82';
+ body.append(title,desc);label.append(check,body);
+ box.append(el('b','播放速度'),row,label);
+ refreshPlayback82()
+}
+function quickPlayback82(){
+ if(!locked52)playbackControls82(sheet('播放設定'))
+}
+$('rates82').onclick=quickPlayback82;
+refreshPlayback82();
 function sound44(){
- const b=sheet('播放設定');sound61(b);
- b.append(el('b','播放速度'));const row=el('div',null,'tiles44');
- for(const n of [.75,1,1.25,1.5,1.75,2])row.append(btn(n+'×',()=>{speed44=n;a.defaultPlaybackRate=a.playbackRate=n;write26('speed44',n);sound44()},speed44===n?'blue':''));
- b.append(row,el('b','AB 重複 · '+(ab44.length?ab44.map(time).join(' – '):'未設定')),el('small','播放時標記起點 A，再移到結尾標記 B。'));
+ const b=sheet('播放設定');playbackControls82(b);sound61(b);
+ b.append(el('b','AB 重複 · '+(ab44.length?ab44.map(time).join(' – '):'未設定')),el('small','播放時標記起點 A，再移到結尾標記 B。'));
  const controls=el('div',null,'tiles44');
  controls.append(btn('設 A',()=>{if(url){ab44=[a.currentTime];sound44()}else alert('請先播放歌曲')}),btn('設 B',()=>{if(!(a.currentTime>ab44[0]+.4))return alert('請先設 A，再往後播放至少半秒');ab44[1]=a.currentTime;a.currentTime=ab44[0];sound44()}),btn('取消',()=>{ab44=[];sound44()}));
  b.append(controls,el('b','音效 · 本次開啟有效'),el('small','預設使用原生播放。開啟音效可能影響 iPhone 鎖屏播放，重新開啟 App 可回復原生播放。音量平衡會壓低突出的音量。'));
@@ -5381,6 +5529,8 @@ function showSettings67(){
   button.append(info(title,desc),el('span',on?'✓':''));
   box.append(button)
  }
+ const sound=btn('播放速度與音量',quickPlayback82,'options82');
+ sound.append(el('span',speed44+'×'+(boosted82?' · 已放大':'')+'　›'));box.append(sound);
  if(simple67)box.append(btn('檢查更新',()=>{closeSheet();$('checkApp').click()},'check67'))
 }
 let addedTimer67;
@@ -5502,34 +5652,28 @@ function drawSimple67(list,reuse=false){
  for(const b of simpleTabs67)b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
  head.replaceChildren();
  if(tab==='mix'&&p){
-  const back=btn('‹',()=>visit('mix'),'back67');back.setAttribute('aria-label','返回播放清單');head.append(back)
+  const back=btn('‹',backToMixes82,'back67');back.setAttribute('aria-label','返回播放清單');head.append(back)
  }
  const title=el('h1',p?.name||active.textContent);title.title=title.textContent;
  head.append(title);
- $('find').hidden=true;
  if(mixesHome){
   const create=()=>nameForm();
-  if(!mixes.length)return empty67(list,'還沒有播放清單','＋ 新增播放清單',create);
+  if(!mixes.length&&!$('search').value.trim())return empty67(list,'還沒有播放清單','＋ 新增播放清單',create);
   head.append(btn('＋ 新增清單',create,'primary67'));
-  for(const m of mixes){
-   const row=btn('',()=>{visit('mix',m.id);window.scrollTo(0,0)},'album67');
-   row.append(mosaic52(m),info(m.name,m.ids.length+' 首'),el('span','›'));list.append(row)
-  }
+  renderMixes82(list);
   return
  }
  if(tab==='mix')head.append(more67(p.name,()=>mixOptions67(p)));
- if(p&&!p.ids.length){
-  $('search').value='';
+ if(p&&!p.ids.length&&!$('search').value.trim()){
   return empty67(list,tab==='mine'?'把喜歡的歌放在這裡':'這張清單還沒有歌曲','＋ 加入歌曲',()=>picker(p))
  }
- const items=queue(),searching=!!$('search').value;
+ const items=queue(),searching=!!$('search').value.trim();
  if(tab==='fav'&&!items.length&&!searching&&songs.length){
   if(disconnected||!navigator.onLine){
    list.append(el('div','目前沒有可離線播放的收藏歌曲','emptyText67'));return
   }
   return empty67(list,'點歌曲旁的愛心就能收藏','前往全部的歌',()=>visit('all'))
  }
- $('find').hidden=tab!=='all'&&tab!=='fav'&&!searching&&items.length<8;
  if(p)head.append(btn('＋ 加入歌曲',()=>picker(p),'primary67'));
  else{
   const run=btn(searching?'播放結果':'播放全部',()=>startTrack(pickFirst(queue())),'primary67 play67');
